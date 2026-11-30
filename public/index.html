@@ -6,7 +6,7 @@
 <meta name="viewport"
 content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Kaderin Fısıltısı V5</title>
+<title>Kaderin Fısıltısı V6</title>
 
 <script src="/socket.io/socket.io.js"></script>
 
@@ -73,7 +73,7 @@ position:relative;
 height:100%;
 padding:15px 35px;
 display:grid;
-grid-template-rows:70px 340px 55px 80px;
+grid-template-rows:65px minmax(0,1fr) 55px 80px;
 gap:7px;
 }
 
@@ -110,12 +110,13 @@ display:flex;
 flex-direction:column;
 align-items:center;
 justify-content:center;
+min-height:0;
 }
 
 .orb{
 position:relative;
-width:185px;
-height:185px;
+width:170px;
+height:170px;
 display:grid;
 place-items:center;
 }
@@ -136,8 +137,8 @@ animation:spin 9s linear infinite reverse;
 }
 
 #ball{
-width:135px;
-height:135px;
+width:125px;
+height:125px;
 border-radius:50%;
 background:radial-gradient(
 circle at 30% 25%,
@@ -229,6 +230,7 @@ align-items:center;
 justify-content:center;
 text-align:center;
 overflow:hidden;
+min-height:0;
 }
 
 .ownerLabel{
@@ -290,15 +292,24 @@ color:#c9a8e1;
 margin-top:6px;
 }
 
+.reading.waiting #name{
+animation:softGlow 3s infinite alternate;
+}
+
+.reading.waiting #progress{
+visibility:hidden;
+}
+
 .giftPanel{
 display:grid;
 grid-template-columns:1fr 1fr;
-grid-template-rows:32px repeat(4,1fr);
+grid-template-rows:32px repeat(4,minmax(0,1fr));
 gap:7px;
 padding:10px;
 border:1px solid #b99055;
 border-radius:15px;
 background:#190d29dd;
+min-height:0;
 }
 
 .giftTitle{
@@ -430,6 +441,7 @@ align-items:center;
 justify-content:center;
 flex-direction:column;
 text-align:center;
+pointer-events:none;
 }
 
 #special.show{
@@ -527,9 +539,11 @@ pointer-events:none;
 }
 
 @media (orientation:portrait){
+
 #rotateHint{
 display:block;
 }
+
 }
 
 @keyframes spin{
@@ -540,6 +554,14 @@ to{transform:rotate(360deg)}
 to{
 transform:scale(1.06);
 filter:brightness(1.25);
+}
+}
+
+@keyframes softGlow{
+from{opacity:.75}
+to{
+opacity:1;
+text-shadow:0 0 20px #d8a65e;
 }
 }
 
@@ -613,32 +635,34 @@ transform:translateY(-220px) rotate(180deg)
 
 </div>
 
-<div class="reading">
+<div class="reading waiting" id="reading">
 
-<div class="ownerLabel">
-KART SAHİBİ
+<div class="ownerLabel" id="ownerLabel">
+YENİ KART SAHİBİ BEKLENİYOR
 </div>
 
 <div id="name">
-GENEL TAROT
+SIRADAKİ KART SENİN!
 </div>
 
 <div id="cardName">
-✧ Yıldızların Mesajı ✧
+🔮 Burcunu yorumlara yaz
 </div>
 
 <div id="message">
-İlk tarot kartı hazırlanıyor...
+Sana özel tarot kartın otomatik açılsın.
 </div>
 
-<div id="reason"></div>
+<div id="reason">
+Koç, Boğa, İkizler, Yengeç...
+</div>
 
 <div id="progress">
 <div id="bar"></div>
 </div>
 
 <div id="countdown">
-Otomatik kart seçimi
+✨ Yeni kart sahibi bekleniyor...
 </div>
 
 </div>
@@ -790,7 +814,7 @@ Eğlence amaçlı sembolik tarot yorumları
 
 <section>
 
-<h2>Yönetim Paneli V5</h2>
+<h2>Yönetim Paneli V6</h2>
 
 <p id="status">Bağlantı bekleniyor</p>
 
@@ -849,7 +873,7 @@ a[Math.floor(Math.random()*a.length)];
 const wait=ms=>
 new Promise(r=>setTimeout(r,ms));
 
-// EKRANI TAMAMEN SIGDIR
+// EKRANI SIGDIR
 
 function fit(){
 
@@ -890,7 +914,6 @@ const voiceQueue=[];
 let busy=false;
 let enabled=false;
 let speaking=false;
-let current=null;
 let ctx;
 let gain;
 let musicTimer;
@@ -971,13 +994,92 @@ const tarot=[
 
 ];
 
-const signs=[
-"Koç","Boğa","İkizler","Yengeç",
-"Aslan","Başak","Terazi","Akrep",
-"Yay","Oğlak","Kova","Balık"
-];
+// BURCLARA OZEL YORUMLAR
+
+const zodiacMessages={
+
+"koç":[
+"♈",
+"Cesaretini sabırla birleştir. Her adımı aceleyle atmak zorunda değilsin.",
+"Enerjini gerçekten istediğin hedeflere yönelt."
+],
+
+"boğa":[
+"♉",
+"Güven ve huzur senin için değerli. Değişime de küçük bir alan aç.",
+"Kendine iyi gelen alışkanlıklarını koru."
+],
+
+"ikizler":[
+"♊",
+"Merakını yeni bilgiler ve güzel sohbetlerle besle.",
+"Birçok seçenek arasında sana uygun olanı düşün."
+],
+
+"yengeç":[
+"♋",
+"Duygularına değer ver ama kendi sınırlarını da koru.",
+"Sevdiklerinle geçirdiğin zamanın tadını çıkar."
+],
+
+"aslan":[
+"♌",
+"Kendine güvenini başkalarının onayına bağlama.",
+"Yaratıcılığını ve cömertliğini özgürce göster."
+],
+
+"başak":[
+"♍",
+"Her şeyin kusursuz olması gerekmez. Küçük ilerlemeleri fark et.",
+"Kendine karşı daha anlayışlı ol."
+],
+
+"terazi":[
+"♎",
+"Başkalarının istekleri kadar kendi ihtiyaçlarını da önemse.",
+"Kararlarında iç huzuruna yer aç."
+],
+
+"akrep":[
+"♏",
+"Duygularını anlamak ve ifade etmek sana iyi gelebilir.",
+"Geçmişin yüklerini taşımak zorunda değilsin."
+],
+
+"yay":[
+"♐",
+"Yeni deneyimlere ve öğrenmeye açık ol.",
+"Özgürlüğünle sorumlulukların arasında denge kur."
+],
+
+"oğlak":[
+"♑",
+"Hedeflerine ilerlerken dinlenmeyi de unutma.",
+"Küçük başarıların değerini bil."
+],
+
+"kova":[
+"♒",
+"Farklı fikirlerini paylaşmaktan çekinme.",
+"Özgünlüğünü korurken başkalarını da dinle."
+],
+
+"balık":[
+"♓",
+"Hayal gücüne alan aç ve ihtiyaçlarını önemse.",
+"Hayallerini gerçekçi adımlarla destekle."
+]
+
+};
 
 const modes={
+
+zodiac:{
+title:"Burç Tarot Yorumu",
+icon:"🔮",
+count:1,
+text:""
+},
 
 daily:{
 title:"Günlük Tarot",
@@ -1051,6 +1153,102 @@ text:"Sana iyi gelen şeylere zaman ayır."
 
 };
 
+// BEKLEME EKRANI MESAJLARI
+
+const waitingMessages=[
+
+[
+"SIRADAKİ KART SENİN!",
+"🔮 Burcunu yorumlara yaz",
+"Sana özel tarot kartın otomatik açılsın.",
+"Koç, Boğa, İkizler, Yengeç..."
+],
+
+[
+"KARTINI KEŞFET!",
+"🎁 Hediyene özel tarot",
+"Gönderdiğin hediyeye özel kartların otomatik açılsın.",
+"İsmin ve kartın ekranda görünsün."
+],
+
+[
+"100 BEĞENİYE NE KALDI?",
+"❤️ Günlük tarot kartı",
+"100 kişisel beğeniye ulaştığında kartın otomatik açılır.",
+"Beğeni sayacını aşağıdan takip et."
+],
+
+[
+"YILDIZLAR SENİ BEKLİYOR",
+"✨ Burcun hangisi?",
+"Aslan, Başak, Terazi, Akrep...",
+"Burcunu yorumlara yaz."
+],
+
+[
+"ŞANS KARTINI KEŞFET",
+"🍀 Takip ederek katıl",
+"Takip ettiğinde sana özel şans kartın açılır.",
+"Yeni kart sahibi bekleniyor."
+],
+
+[
+"BURCUNU YAZ!",
+"🔮 Ücretsiz burç yorumu",
+"Yay, Oğlak, Kova, Balık...",
+"Sistem kartını otomatik seçsin."
+]
+
+];
+
+let waitingIndex=0;
+
+function showWaiting(){
+
+$("reading").classList.add("waiting");
+
+$("ownerLabel").textContent=
+"YENİ KART SAHİBİ BEKLENİYOR";
+
+const w=waitingMessages[
+waitingIndex%waitingMessages.length
+];
+
+$("name").textContent=w[0];
+
+$("cardName").textContent=w[1];
+
+$("message").textContent=w[2];
+
+$("reason").textContent=w[3];
+
+$("countdown").textContent=
+"✨ Yeni kart sahibi bekleniyor...";
+
+$("bar").style.width="0%";
+
+$("ball").textContent="✦";
+
+$("tarotSymbol").textContent="✦";
+
+$("tarotLabel").textContent="TAROT";
+
+$("tarotCard").classList.remove("flip");
+
+}
+
+setInterval(()=>{
+
+if(!busy && !queue.length){
+
+waitingIndex++;
+
+showWaiting();
+
+}
+
+},6500);
+
 // ANIMASYONLAR
 
 for(let i=0;i<70;i++){
@@ -1058,6 +1256,7 @@ for(let i=0;i<70;i++){
 const s=document.createElement("span");
 
 s.className="star";
+
 s.textContent="✦";
 
 s.style.cssText=`
@@ -1103,6 +1302,7 @@ if(document.querySelectorAll(
 const p=document.createElement("span");
 
 p.className="particle";
+
 p.textContent=icon;
 
 p.style.left=
@@ -1138,6 +1338,8 @@ setInterval(()=>{
 particle(pick(["✦","✧","☾"]));
 
 },1500);
+
+// ALT BILGILENDIRME
 
 const hints=[
 
@@ -1175,13 +1377,13 @@ clearTimeout(noticeTimer);
 noticeTimer=setTimeout(()=>{
 
 $("notice").textContent=
-"✨ Yıldızların mesajını keşfet ✨";
+"✨ Burcunu yaz, kartını keşfet ✨";
 
 },6500);
 
 }
 
-// SES VE MUZIK
+// MISTIK FON MUZIGI
 
 function duck(on){
 
@@ -1190,7 +1392,7 @@ if(ctx && gain){
 gain.gain.setTargetAtTime(
 
 enabled
-?volume*(on?.15:1)
+?volume*(on ? .15 : 1)
 :0,
 
 ctx.currentTime,.25
@@ -1206,6 +1408,7 @@ function tone(m,t,d,a){
 if(!ctx || !gain)return;
 
 const o=ctx.createOscillator();
+
 const g=ctx.createGain();
 
 o.type="sine";
@@ -1224,9 +1427,11 @@ g.gain.exponentialRampToValueAtTime(
 );
 
 o.connect(g);
+
 g.connect(gain);
 
 o.start(t);
+
 o.stop(t+d+.02);
 
 }
@@ -1335,8 +1540,6 @@ $("startAudio").style.display="block";
 
 }
 
-// TEK DOKUNUSLA BASLAT
-
 async function start(){
 
 try{
@@ -1376,7 +1579,7 @@ notice("Ses açılamadı. Tekrar dokun.");
 
 }
 
-// SADECE TESEKKUR MESAJLARI
+// SADECE ETKILESIMLERDE SES
 
 function voiceAdd(data){
 
@@ -1431,6 +1634,7 @@ v.text
 );
 
 u.lang="tr-TR";
+
 u.rate=.95;
 
 const tr=speechSynthesis.getVoices()
@@ -1465,13 +1669,14 @@ setTimeout(voiceNext,500);
 }
 
 u.onend=finish;
+
 u.onerror=finish;
 
 speechSynthesis.speak(u);
 
 }
 
-// HEDIYE VE BEGENI BILGILERI
+// SON HEDIYE
 
 function giftInfo(d){
 
@@ -1483,6 +1688,8 @@ $("lastGift").textContent=d
 :"Henüz hediye yok";
 
 }
+
+// BEGENI SAYACI
 
 function likeInfo(d){
 
@@ -1498,11 +1705,11 @@ d.name+" • "+d.count+
 
 }
 
-// OTOMATIK SIRA
+// OTOMATIK KART SIRASI
 
 function add(d){
 
-if(!d)return;
+if(!d || !d.name)return;
 
 if(queue.length>=100 && !d.paid)
 return;
@@ -1535,6 +1742,8 @@ queue.push(d);
 
 updateQueue();
 
+run();
+
 }
 
 function updateQueue(){
@@ -1556,6 +1765,8 @@ queue[0].name+
 :"Sıra boş";
 
 }
+
+// HEDIYE ANIMASYONU
 
 async function specialShow(d,m){
 
@@ -1590,19 +1801,13 @@ $("special").classList.remove("show");
 
 }
 
-// OTOMATIK GERI SAYIM
+// KART GERI SAYIMI
 
-async function countdown(ms,interruptible){
+async function countdown(ms){
 
 const start=Date.now();
 
 while(Date.now()-start<ms){
-
-if(interruptible && queue.length){
-
-return;
-
-}
 
 const left=Math.max(
 0,
@@ -1611,7 +1816,7 @@ ms-(Date.now()-start)
 
 $("countdown").textContent=
 
-"Sonraki kart: "+
+"Kart gösterimi: "+
 Math.ceil(left/1000)+" sn";
 
 $("bar").style.width=
@@ -1622,15 +1827,20 @@ await wait(150);
 
 }
 
+$("bar").style.width="100%";
+
 }
 
-// SESSIZ KART YORUMLARI
+// KISIYE OZEL SESSIZ TAROT
 
 async function reading(d){
 
-current=d;
-
 const m=modes[d.type]||modes.daily;
+
+$("reading").classList.remove("waiting");
+
+$("ownerLabel").textContent=
+"KART SAHİBİ";
 
 $("screen").classList.remove(
 "vip","galaxy","love"
@@ -1664,12 +1874,7 @@ chosen.push(c);
 
 $("name").textContent=
 
-d.general
-
-?d.sign.toLocaleUpperCase("tr")+
-" BURCU"
-
-:d.name.toLocaleUpperCase("tr")+
+d.name.toLocaleUpperCase("tr")+
 " • TAROT KARTI";
 
 $("reason").textContent=
@@ -1691,11 +1896,9 @@ $("tarotLabel").textContent="TAROT";
 
 $("bar").style.width="0%";
 
-await wait(700);
+await wait(900);
 
 for(let i=0;i<chosen.length;i++){
-
-if(d.general && queue.length)break;
 
 const c=chosen[i];
 
@@ -1713,13 +1916,40 @@ void $("tarotCard").offsetWidth;
 
 $("tarotCard").classList.add("flip");
 
-$("message").textContent=
+let message=c[2]+" "+m.text;
 
-c[2]+" "+m.text;
+let signText="";
+
+if(d.sign){
+
+const sign=d.sign.toLocaleLowerCase("tr");
+
+const z=zodiacMessages[sign];
+
+if(z){
+
+signText=z[0]+" "+
+sign.toLocaleUpperCase("tr")+" • ";
+
+if(d.type==="zodiac"){
+
+message=c[2]+" "+
+pick(z.slice(1));
+
+$("ball").textContent=z[0];
+
+}
+
+}
+
+}
+
+$("message").textContent=message;
 
 $("reason").textContent=
 
-m.icon+" "+m.title+
+signText+
+m.title+
 " • Kart "+(i+1)+"/"+chosen.length;
 
 burst(
@@ -1729,14 +1959,23 @@ d.paid?12:5
 
 if(d.paid)effect(false);
 
-// KART YORUMU SESLI OKUNMAZ
+// YORUMLAR SESLI OKUNMAZ
 
 await countdown(
-d.general?7000:8500,
-d.general
+Math.max(8500,message.length*65)
 );
 
 }
+
+$("message").textContent=
+
+d.name+
+", sana özel tarot yorumun tamamlandı.";
+
+$("countdown").textContent=
+"✨ Kartların için teşekkürler";
+
+await wait(1800);
 
 $("ball").textContent="✦";
 
@@ -1744,75 +1983,57 @@ $("screen").classList.remove(
 "vip","galaxy","love"
 );
 
-current=null;
-
 }
 
-// SISTEM KESINTISIZ ILERLER
-
-let signIndex=0;
+// SADECE GERCEK ETKILESIM GELINCE CALIS
 
 async function run(){
 
-while(true){
-
-try{
+if(busy)return;
 
 busy=true;
 
-let d;
+try{
 
-if(queue.length){
+while(queue.length){
 
-d=queue.shift();
+const d=queue.shift();
 
 updateQueue();
 
-}else{
-
-d={
-
-name:"Genel Tarot",
-
-sign:signs[
-signIndex++%signs.length
-],
-
-type:"daily",
-
-reason:"Ücretsiz genel burç yorumu",
-
-general:true,
-
-paid:false
-
-};
-
-}
+try{
 
 await reading(d);
-
-busy=false;
-
-await wait(
-queue.length?250:1000
-);
 
 }catch(e){
 
 console.log(e);
 
+$("special").classList.remove("show");
+
+}
+
+await wait(300);
+
+}
+
+}finally{
+
 busy=false;
 
-await wait(1000);
+$("screen").classList.remove(
+"vip","galaxy","love"
+);
+
+showWaiting();
+
+if(queue.length)run();
 
 }
 
 }
 
-}
-
-// GIZLI PANEL
+// GIZLI YONETIM PANELI
 
 $("ball").onclick=()=>{
 
@@ -1921,9 +2142,9 @@ s.on("reading",add);
 
 }
 
-// SAYFA ACILINCA OTOMATIK BASLA
+// ACILISTA SADECE BEKLEME EKRANI
 
-run();
+showWaiting();
 
 </script>
 
