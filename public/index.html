@@ -8,13 +8,18 @@
 <script src="/socket.io/socket.io.js"></script>
 
 <style>
+
 *{
 box-sizing:border-box;
 }
 
-body{
+html,body{
 margin:0;
-min-height:100dvh;
+width:100%;
+min-height:100%;
+}
+
+body{
 background:#090510;
 color:#f4d88c;
 font-family:Georgia,serif;
@@ -42,11 +47,11 @@ to{opacity:1}
 }
 
 header{
-padding:12px;
+padding:10px;
 }
 
 h1{
-font-size:clamp(20px,4vw,32px);
+font-size:25px;
 letter-spacing:3px;
 margin:0;
 }
@@ -81,9 +86,14 @@ width:clamp(120px,42vw,210px);
 aspect-ratio:1;
 border-radius:50%;
 margin:15px auto 0;
-background:radial-gradient(circle at 35% 25%,
-white 0%,#d8baff 8%,#a660e0 24%,
-#542b8d 50%,#1a0935 80%);
+background:radial-gradient(
+circle at 35% 25%,
+white 0%,
+#d8baff 8%,
+#a660e0 24%,
+#542b8d 50%,
+#1a0935 80%
+);
 box-shadow:0 0 30px #a75cff,
 0 0 65px #7635aa,
 inset 0 0 30px #e2c8ff;
@@ -207,108 +217,119 @@ color:#ad9bbf;
 margin:8px;
 }
 
-:fullscreen .controls{
+#rotateButton{
+position:fixed;
+top:5px;
+right:5px;
+z-index:9999;
+font-size:11px;
+padding:7px;
+}
+
+#exitButton{
 display:none;
+position:fixed;
+top:5px;
+left:5px;
+z-index:9999;
+font-size:11px;
 }
 
-/* YATAY EKRAN TASARIMI */
-
-@media (orientation:landscape){
-
-body{
-min-height:100dvh;
+:fullscreen #exitButton{
+display:block;
 }
 
-header{
-padding:5px;
+/* YATAY TASARIM */
+
+body.landscape header{
+padding:4px;
 }
 
-h1{
+body.landscape h1{
 font-size:20px;
 }
 
-.subtitle{
+body.landscape .subtitle{
 font-size:10px;
 }
 
-#status{
-margin:4px;
-}
-
-.room{
+body.landscape .room{
 width:94%;
-max-width:1100px;
+max-width:1200px;
 display:grid;
 grid-template-columns:minmax(0,38%) minmax(0,62%);
 gap:6px;
 align-items:center;
 }
 
-.visual{
+body.landscape .visual{
 grid-column:1;
 }
 
-.ball{
-width:clamp(80px,32dvh,170px);
+body.landscape .ball{
+width:clamp(65px,30dvh,160px);
+max-width:90%;
 font-size:40px;
-margin:8px auto 0;
+margin:5px auto 0;
 }
 
-.base{
-width:90px;
-height:12px;
+body.landscape .base{
+width:80px;
+height:10px;
 }
 
-.cards{
-margin:12px 0;
-gap:8px;
+body.landscape .cards{
+gap:6px;
+margin:10px 0;
 }
 
-.card{
-width:clamp(35px,12dvh,60px);
-height:clamp(45px,16dvh,80px);
-font-size:24px;
+body.landscape .card{
+width:clamp(25px,10dvh,55px);
+height:clamp(35px,14dvh,75px);
+font-size:20px;
 }
 
-.reading{
+body.landscape .reading{
 grid-column:2;
 min-height:0;
-padding:12px;
-max-height:60dvh;
+padding:10px;
+max-height:55dvh;
 overflow:auto;
 }
 
-#person{
-font-size:clamp(16px,5dvh,25px);
+body.landscape #person{
+font-size:18px;
 }
 
-#sign{
+body.landscape #sign{
 font-size:12px;
 margin:5px;
 }
 
-#message{
-font-size:clamp(13px,4dvh,19px);
-line-height:1.4;
+body.landscape #message{
+font-size:clamp(12px,3.8dvh,18px);
+line-height:1.35;
 }
 
-.gifts{
+body.landscape .gifts,
+body.landscape .controls,
+body.landscape small{
 grid-column:1/-1;
+}
+
+body.landscape .gifts{
 font-size:12px;
-margin:3px;
 padding:5px;
+margin:3px;
+gap:5px 12px;
 }
 
-.controls{
-grid-column:1/-1;
+body.landscape .controls{
 padding:0;
 }
 
-small{
-grid-column:1/-1;
+body.landscape small{
 margin:2px;
-}
-
 }
 
 </style>
@@ -318,10 +339,26 @@ margin:2px;
 
 <div id="stars"></div>
 
+<button id="rotateButton" onclick="changeOrientation()">
+🔄 Yatay
+</button>
+
+<button id="exitButton" onclick="exitFullscreen()">
+✕ Çık
+</button>
+
 <header>
+
 <h1>BOŞ BAKANLIĞI</h1>
-<div class="subtitle">☾ KADER ODASI ☽</div>
-<div id="status">● TikTok yayını bekleniyor</div>
+
+<div class="subtitle">
+☾ KADER ODASI ☽
+</div>
+
+<div id="status">
+● TikTok yayını bekleniyor
+</div>
+
 </header>
 
 <main class="room">
@@ -329,6 +366,7 @@ margin:2px;
 <div class="visual">
 
 <div class="ball" id="ball">✦</div>
+
 <div class="base"></div>
 
 <div class="cards">
@@ -340,8 +378,14 @@ margin:2px;
 </div>
 
 <div class="reading">
-<div id="person">Kader Odasına Hoş Geldin</div>
-<div id="sign">Burcunu yorumlara yaz</div>
+
+<div id="person">
+Kader Odasına Hoş Geldin
+</div>
+
+<div id="sign">
+Burcunu yorumlara yaz
+</div>
 
 <div id="message">
 Kristal küre hazır.
@@ -349,125 +393,300 @@ Kristal küre hazır.
 </div>
 
 <div id="giftInfo"></div>
+
 <div id="queueInfo"></div>
+
 </div>
 
 <div class="gifts">
+
 <span>🌹 Gül — Günlük fal</span>
+
 <span>❤️ Kalp — Aşk falı</span>
-<span>🎁 20+ değer — Detaylı fal</span>
+
+<span>🎁 Büyük hediye — Detaylı fal</span>
+
 <span>💬 Burcunu yorumlara yaz</span>
+
 </div>
 
 <div class="controls">
-<button id="soundButton" onclick="enableSound()">🔊 Sesi Aç</button>
-<button onclick="test()">🔮 Test Falı</button>
-<button onclick="fullscreen()">⛶ Tam Ekran</button>
+
+<button id="soundButton" onclick="enableSound()">
+🔊 Sesi Aç
+</button>
+
+<button onclick="test()">
+🔮 Test Falı
+</button>
+
+<button onclick="fullscreen()">
+⛶ Tam Ekran
+</button>
+
 </div>
 
 <small>
-Rastgele oluşturulan fal ve burç yorumları tamamen eğlence amaçlıdır.
+Fal ve burç yorumları rastgele oluşturulur.
+Tamamen eğlence amaçlıdır.
 </small>
 
 </main>
 
 <script>
 
-const socket = io();
-
 let soundEnabled = false;
 let busy = false;
+let manualMode = null;
 
 const queue = [];
+const userSigns = new Map();
 
 const daily = [
+
 "Bugünün sembolü güneş. Küçük mutlulukların tadını çıkar.",
+
 "Kartların sana biraz dinlenmeyi ve kendine zaman ayırmayı hatırlatıyor.",
+
 "Bugünün teması cesaret. Yeni başlangıçlara açık olabilirsin.",
+
 "Yıldız kartın hayallerine ve yaratıcılığına odaklanmanı simgeliyor.",
+
 "Bugünün teması sabır. Her şeyin aynı anda olması gerekmiyor.",
+
 "Kartların değişimi simgeliyor. Kendine yeni bir fırsat verebilirsin.",
+
 "Ay kartı iç dünyana zaman ayırmayı hatırlatıyor.",
+
 "Bugün küçük bir iyilik sana mutluluk verebilir.",
+
 "Kendi yolculuğunun değerini hatırlamak için güzel bir gün.",
-"Bugünün teması huzur. Kendine karşı anlayışlı ol."
+
+"Bugünün teması huzur. Kendine karşı anlayışlı ol.",
+
+"Kristal kürenin sembolü umut. Hayallerine zaman ayır.",
+
+"Kartların yeni fikirler ve güzel sohbetler temasını taşıyor."
+
 ];
 
 const love = [
+
 "Aşk kartının teması güven ve karşılıklı anlayış.",
+
 "Kalbinin sembolü ay. Duygularını anlamak için kendine zaman ver.",
+
 "Yıldız kartı kendini sevmenin önemini simgeliyor.",
+
 "Romantik ilişkilerde açık iletişime yer aç.",
+
 "Kalbinin sesini dinlerken kendi sınırlarını da unutma.",
+
 "Bugünün aşk teması samimiyet ve nezaket.",
+
 "Güzel anların ve karşılıklı sevginin değerini hatırla.",
+
 "Aşk kartın güneş. Birlikte gülmenin güzelliğini simgeliyor."
+
 ];
 
 const zodiac = {
+
 "koç":"Enerjini güzel başlangıçlara yönlendir.",
+
 "boğa":"Huzur ve konfor bugün senin temaların.",
+
 "ikizler":"Merakını yeni fikirlerle besle.",
+
 "yengeç":"Kendine ve sevdiklerine zaman ayır.",
+
 "aslan":"Yaratıcılığını göstermekten çekinme.",
+
 "başak":"Her şeyin kusursuz olması gerekmiyor.",
+
 "terazi":"Denge ve uyum bugünün teması.",
+
 "akrep":"Duygularını anlamak için kendine zaman ver.",
+
 "yay":"Yeni şeyler öğrenmenin keyfini çıkar.",
+
 "oğlak":"Küçük adımların değerini unutma.",
+
 "kova":"Farklı fikirlerine alan aç.",
+
 "balık":"Hayal gücünü yaratıcı bir işe yönlendir."
+
 };
 
 const tarot = [
+
 "Yıldız",
 "Güneş",
 "Ay",
 "Dünya",
 "Güç",
 "Denge"
+
 ];
 
 function random(arr){
+
 return arr[Math.floor(Math.random()*arr.length)];
+
 }
 
-function updateQueue(){
-document.getElementById("queueInfo").textContent =
-queue.length
-? "Sırada bekleyen: " + queue.length
-: "";
+/* EKRAN YONU */
+
+function updateOrientation(){
+
+const landscape = manualMode === null
+? window.innerWidth > window.innerHeight
+: manualMode;
+
+document.body.classList.toggle(
+"landscape",landscape
+);
+
+document.getElementById("rotateButton").textContent =
+landscape ? "🔄 Dikey" : "🔄 Yatay";
+
 }
+
+async function changeOrientation(){
+
+manualMode =
+!document.body.classList.contains("landscape");
+
+updateOrientation();
+
+try{
+
+if(!document.fullscreenElement &&
+document.documentElement.requestFullscreen){
+
+await document.documentElement.requestFullscreen();
+
+}
+
+if(screen.orientation &&
+screen.orientation.lock){
+
+await screen.orientation.lock(
+manualMode ? "landscape" : "portrait"
+);
+
+}
+
+}catch(e){
+
+console.log("Ekran kilidi desteklenmiyor",e);
+
+}
+
+}
+
+window.addEventListener("resize",updateOrientation);
+
+updateOrientation();
+
+async function fullscreen(){
+
+try{
+
+if(document.documentElement.requestFullscreen){
+
+await document.documentElement.requestFullscreen();
+
+}
+
+}catch(e){
+
+console.log(e);
+
+}
+
+}
+
+async function exitFullscreen(){
+
+try{
+
+if(screen.orientation &&
+screen.orientation.unlock){
+
+screen.orientation.unlock();
+
+}
+
+if(document.fullscreenElement){
+
+await document.exitFullscreen();
+
+}
+
+}catch(e){
+
+console.log(e);
+
+}
+
+manualMode = null;
+
+updateOrientation();
+
+}
+
+/* SES SISTEMI */
 
 function enableSound(){
 
 if(!("speechSynthesis" in window)){
+
 alert("Tarayıcı seslendirmeyi desteklemiyor.");
+
 return;
+
 }
 
 soundEnabled = !soundEnabled;
 
 document.getElementById("soundButton").textContent =
-soundEnabled ? "🔇 Sesi Kapat" : "🔊 Sesi Aç";
+soundEnabled
+? "🔇 Sesi Kapat"
+: "🔊 Sesi Aç";
 
 if(soundEnabled && !busy){
+
 speak("Kader Odasına hoş geldiniz.");
+
+}
+
+if(!soundEnabled){
+
+speechSynthesis.cancel();
+
 }
 
 }
 
 function speak(text,done){
 
-if(!soundEnabled || !("speechSynthesis" in window)){
+if(!soundEnabled ||
+!("speechSynthesis" in window)){
+
 if(done) setTimeout(done,9000);
+
 return;
+
 }
 
-const voice = new SpeechSynthesisUtterance(text);
+const voice =
+new SpeechSynthesisUtterance(text);
 
 voice.lang = "tr-TR";
+
 voice.rate = 0.90;
+
 voice.pitch = 1.05;
 
 const voices = speechSynthesis.getVoices();
@@ -477,30 +696,45 @@ v.lang.toLowerCase().startsWith("tr")
 );
 
 if(turkish){
+
 voice.voice = turkish;
+
 }
 
 let finished = false;
+
 let timer;
 
 function finish(){
+
 if(finished) return;
+
 finished = true;
+
 clearTimeout(timer);
+
 if(done) done();
+
 }
 
 voice.onend = finish;
 
-voice.onerror = ()=>{
-timer = setTimeout(finish,8000);
-};
+voice.onerror = finish;
 
-timer = setTimeout(()=>{
-finish();
-},45000);
+timer = setTimeout(finish,45000);
 
 speechSynthesis.speak(voice);
+
+}
+
+/* FAL SIRASI */
+
+function updateQueue(){
+
+document.getElementById("queueInfo").textContent =
+queue.length
+? "Sırada bekleyen: "+queue.length
+: "";
 
 }
 
@@ -509,7 +743,9 @@ function addReading(data){
 if(!data || queue.length >= 100) return;
 
 queue.push(data);
+
 updateQueue();
+
 nextReading();
 
 }
@@ -528,34 +764,45 @@ const name = String(
 data.nickname || data.user || "Misafir"
 );
 
-const sign = String(data.sign || "")
-.toLocaleLowerCase("tr-TR");
+const sign = String(
+data.sign ||
+userSigns.get(data.user) ||
+""
+).toLocaleLowerCase("tr-TR");
 
 let text = random(
 data.type === "ask" ? love : daily
 );
 
 if(data.type === "detayli"){
-text += " " + random(love);
+
+text += " "+random(love);
+
 }
 
 if(zodiac[sign]){
-text += " " + zodiac[sign];
+
+text += " "+zodiac[sign];
+
 }
 
 const card = random(tarot);
 
-document.getElementById("person").textContent = name;
+document.getElementById("person").textContent =
+name;
 
 document.getElementById("sign").textContent =
-(sign ? sign.toLocaleUpperCase("tr-TR")+" | " : "")
+(sign
+? sign.toLocaleUpperCase("tr-TR")+" | "
+: "")
 +"Tarot: "+card;
 
-document.getElementById("message").textContent = text;
+document.getElementById("message").textContent =
+text;
 
 document.getElementById("giftInfo").textContent =
 data.giftName
-? "🎁 " + data.giftName + " × " + (data.count || 1)
+? "🎁 "+data.giftName+" × "+(data.count || 1)
 : "";
 
 document.getElementById("ball").textContent =
@@ -565,95 +812,188 @@ const cards = [
 ...document.querySelectorAll(".card")
 ];
 
-cards.forEach(c=>c.classList.remove("active"));
+cards.forEach(c=>
+c.classList.remove("active")
+);
 
 random(cards).classList.add("active");
 
 speak(
 name+". Eğlencelik fal yorumun. "+text,
 ()=>{
+
 setTimeout(()=>{
+
 busy = false;
+
 nextReading();
+
 },2000);
+
 }
 );
 
 }
 
+/* TIKTOK BAGLANTISI */
+
+if(typeof io === "function"){
+
+const socket = io();
+
 socket.on("status",status=>{
 
-const el = document.getElementById("status");
+const el =
+document.getElementById("status");
 
-if(status === "connected"){
-el.textContent = "● TikTok bağlantısı aktif";
+if(status === "connected" ||
+status === "online" ||
+status === "bagli"){
+
+el.textContent =
+"● TikTok bağlantısı aktif";
+
 el.style.color = "#66ff99";
+
 }else{
-el.textContent = "● TikTok yayını bekleniyor";
+
+el.textContent =
+"● TikTok yayını bekleniyor";
+
 el.style.color = "orange";
+
 }
 
 });
 
 socket.on("disconnect",()=>{
 
-const el = document.getElementById("status");
+const el =
+document.getElementById("status");
 
-el.textContent = "● Sunucu bağlantısı kesildi";
+el.textContent =
+"● Sunucu bağlantısı kesildi";
+
 el.style.color = "orange";
 
 });
 
 socket.on("fal",addReading);
 
+socket.on("gift",data=>{
+
+if(!data) return;
+
+const giftName =
+String(data.giftName || "");
+
+const gift =
+giftName.toLocaleLowerCase("tr-TR");
+
+let type = "gunluk";
+
+if(gift.includes("heart") ||
+gift.includes("kalp")){
+
+type = "ask";
+
+}
+
+if(Number(data.diamonds || data.diamondCount || 0)
+>= 20){
+
+type = "detayli";
+
+}
+
+addReading({
+
+user:data.user || data.uniqueId,
+
+nickname:data.nickname,
+
+sign:data.sign,
+
+giftName:giftName,
+
+count:data.count || data.repeatCount || 1,
+
+type:type
+
+});
+
+});
+
 socket.on("burc",data=>{
 
-if(!busy && data && data.sign){
+if(!data || !data.sign) return;
+
+if(data.user){
+
+userSigns.set(
+data.user,
+String(data.sign).toLocaleLowerCase("tr-TR")
+);
+
+}
+
+if(!busy){
+
 document.getElementById("sign").textContent =
-data.user+" | "+
+String(data.user || "Misafir")+" | "+
 String(data.sign).toLocaleUpperCase("tr-TR");
+
 }
 
 });
+
+}
+
+/* TEST */
 
 function test(){
 
 addReading({
+
 nickname:"Test Misafiri",
+
 sign:random(Object.keys(zodiac)),
+
 type:"detayli",
+
 giftName:"Test Hediyesi",
+
 count:1
+
 });
 
 }
 
-async function fullscreen(){
-
-try{
-
-if(document.documentElement.requestFullscreen){
-await document.documentElement.requestFullscreen();
-}
-
-}catch(e){
-console.log(e);
-}
-
-}
+/* YILDIZ EFEKTLERI */
 
 for(let i=0;i<65;i++){
 
-const star = document.createElement("span");
+const star =
+document.createElement("span");
 
 star.className = "star";
-star.textContent = "✦";
-star.style.left = Math.random()*100+"%";
-star.style.top = Math.random()*100+"%";
-star.style.fontSize = (5+Math.random()*10)+"px";
-star.style.animationDelay = Math.random()*4+"s";
 
-document.getElementById("stars").appendChild(star);
+star.textContent = "✦";
+
+star.style.left =
+Math.random()*100+"%";
+
+star.style.top =
+Math.random()*100+"%";
+
+star.style.fontSize =
+(5+Math.random()*10)+"px";
+
+star.style.animationDelay =
+Math.random()*4+"s";
+
+document.getElementById("stars")
+.appendChild(star);
 
 }
 
@@ -661,3 +1001,4 @@ document.getElementById("stars").appendChild(star);
 
 </body>
 </html>
+
