@@ -1,0 +1,273 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boş Bakanlığı</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#100b16;
+ color:white;
+ font-family:Arial,sans-serif;
+ overflow:hidden;
+}
+header{
+ text-align:center;
+ padding:18px 8px;
+ background:#080808;
+ border-bottom:2px solid #e7b947;
+}
+h1{
+ color:#f6cd65;
+ font-size:28px;
+ margin:0;
+}
+#status{
+ font-size:12px;
+ margin-top:8px;
+ color:orange;
+}
+#stage{
+ position:relative;
+ height:55dvh;
+ overflow:hidden;
+ background:radial-gradient(ellipse at top,#84437b,#29152f 65%,#100b16);
+}
+.lights{
+ text-align:center;
+ font-size:30px;
+ color:gold;
+ letter-spacing:15px;
+ padding-top:15px;
+}
+#dancers{
+ position:absolute;
+ bottom:20px;
+ width:100%;
+ display:flex;
+ flex-wrap:wrap;
+ justify-content:center;
+ align-items:end;
+}
+.person{
+ width:20%;
+ text-align:center;
+}
+.name{
+ background:#000b;
+ border-radius:8px;
+ font-size:11px;
+ padding:5px 2px;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.bug{
+ width:100%;
+ max-width:100px;
+ animation:halay .65s infinite ease-in-out;
+ transform-origin:bottom center;
+}
+@keyframes halay{
+ 0%,100%{transform:translateY(0) rotate(-9deg)}
+ 50%{transform:translateY(-13px) rotate(9deg)}
+}
+#leader{
+ text-align:center;
+ padding:12px;
+ color:#ffd56a;
+ background:#1c1424;
+ font-weight:bold;
+}
+#ranking{
+ padding:10px 20px;
+ font-size:13px;
+}
+.rank{
+ display:flex;
+ justify-content:space-between;
+ padding:5px;
+ border-bottom:1px solid #ffffff20;
+}
+footer{
+ position:fixed;
+ bottom:0;
+ width:100%;
+ text-align:center;
+ background:#080808;
+ padding:12px;
+ color:#ffcf62;
+ font-weight:bold;
+}
+#notice{
+ position:absolute;
+ top:65px;
+ width:100%;
+ text-align:center;
+ color:#ffe17b;
+ font-weight:bold;
+}
+button{
+ background:#e7b947;
+ border:0;
+ border-radius:8px;
+ padding:7px 12px;
+ margin-top:7px;
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>BOŞ BAKANLIĞI</h1>
+<div>🪳 BÖCEKLERİN DÜĞÜNÜ 🪳</div>
+<div id="status">TikTok bağlantısı bekleniyor...</div>
+<button onclick="fullscreen()">Tam ekran</button>
+</header>
+
+<div id="stage">
+<div class="lights">✦ ✦ ✦ ✦</div>
+<div id="notice">Halaya hoş geldiniz!</div>
+<div id="dancers"></div>
+</div>
+
+<div id="leader">👑 Halay başı bekleniyor</div>
+<div id="ranking"></div>
+
+<footer>🌹 GÜL GÖNDER, HALAYA KATIL!</footer>
+
+<script>
+const socket = io();
+const players = new Map();
+
+players.set("Bakan",{name:"Bakan",score:0});
+players.set("Başkan",{name:"Başkan",score:0});
+
+function bug(gold){
+const color=gold?"#e9b949":"#eee8df";
+return `
+<svg class="bug" viewBox="0 0 100 160">
+<g stroke="#291a13" stroke-width="6"
+stroke-linecap="round" fill="none">
+<path d="M38 30 Q20 0 10 8"/>
+<path d="M62 30 Q80 0 90 8"/>
+<path d="M32 70 L3 65"/>
+<path d="M68 70 L97 65"/>
+<path d="M32 95 L12 110"/>
+<path d="M68 95 L88 110"/>
+<path d="M38 120 L22 150"/>
+<path d="M62 120 L78 150"/>
+</g>
+<ellipse cx="50" cy="90" rx="29" ry="42"
+fill="#633a25" stroke="#291a13" stroke-width="3"/>
+<ellipse cx="50" cy="40" rx="25" ry="22"
+fill="#633a25"/>
+<ellipse cx="39" cy="38" rx="10" ry="12" fill="white"/>
+<ellipse cx="61" cy="38" rx="10" ry="12" fill="white"/>
+<circle cx="41" cy="40" r="5"/>
+<circle cx="59" cy="40" r="5"/>
+<path d="M40 53 Q50 61 60 53"
+stroke="white" stroke-width="2" fill="none"/>
+<path d="M25 65 L50 85 L75 65 L70 119 H30Z"
+fill="${color}"/>
+<path d="M25 65 L38 76 L33 120 H21Z" fill="#181818"/>
+<path d="M75 65 L62 76 L67 120 H79Z" fill="#181818"/>
+<path d="M38 66 L62 78 V66 L38 78Z" fill="#111"/>
+${gold?'<path d="M25 22 L20 5 L38 15 L50 0 L62 15 L80 5 L75 22Z" fill="gold"/>':''}
+</svg>`;
+}
+
+function render(){
+const stage=document.getElementById("dancers");
+stage.replaceChildren();
+
+const sorted=[...players.values()]
+.sort((a,b)=>b.score-a.score);
+
+sorted.slice(0,15).forEach((p,i)=>{
+ const el=document.createElement("div");
+ el.className="person";
+
+ const name=document.createElement("div");
+ name.className="name";
+ name.textContent=p.name;
+
+ el.appendChild(name);
+
+ const art=document.createElement("div");
+ art.innerHTML=bug(p.score>=10);
+ art.firstElementChild.style.animationDelay=(i%3)*0.08+"s";
+ el.appendChild(art);
+ stage.appendChild(el);
+});
+
+const best=sorted[0];
+
+document.getElementById("leader").textContent=
+ best.score>0?"👑 Halay başı: "+best.name:
+ "👑 Halay başı bekleniyor";
+
+const ranking=document.getElementById("ranking");
+ranking.replaceChildren();
+
+sorted.filter(p=>p.score>0).slice(0,5)
+.forEach((p,i)=>{
+ const row=document.createElement("div");
+ row.className="rank";
+
+ const left=document.createElement("span");
+ left.textContent=(i+1)+". "+p.name;
+
+ const right=document.createElement("span");
+ right.textContent="💎 "+p.score;
+
+ row.append(left,right);
+ ranking.appendChild(row);
+});
+}
+
+socket.on("status",status=>{
+ const el=document.getElementById("status");
+ el.textContent=status==="connected"?
+ "🟢 TikTok bağlantısı aktif":
+ "🟠 TikTok yayını bekleniyor";
+ el.style.color=status==="connected"?"#63ef8a":"orange";
+});
+
+socket.on("disconnect",()=>{
+ document.getElementById("status").textContent=
+ "🔴 Sunucu bağlantısı kesildi";
+});
+
+socket.on("gift",data=>{
+ const key=String(data.username||"Misafir");
+ const points=(Number(data.diamonds)||1)*
+ (Number(data.count)||1);
+
+ if(!players.has(key)){
+ players.set(key,{name:key,score:0});
+ }
+
+ players.get(key).score+=points;
+
+ document.getElementById("notice").textContent=
+ "🎉 "+key+" halaya katıldı!";
+
+ render();
+});
+
+function fullscreen(){
+ if(document.documentElement.requestFullscreen){
+ document.documentElement.requestFullscreen()
+ .catch(()=>{});
+ }
+}
+
+render();
+</script>
+</body>
+</html>
