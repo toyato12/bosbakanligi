@@ -3,271 +3,399 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Boş Bakanlığı</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boş Bakanlığı | Kader Odası</title>
 <script src="/socket.io/socket.io.js"></script>
+
 <style>
 *{box-sizing:border-box}
 body{
- margin:0;
- background:#100b16;
- color:white;
- font-family:Arial,sans-serif;
- overflow:hidden;
+margin:0;
+background:#090510;
+color:#f4d88c;
+font-family:Georgia,serif;
+text-align:center;
+min-height:100dvh;
+overflow-x:hidden;
 }
-header{
- text-align:center;
- padding:18px 8px;
- background:#080808;
- border-bottom:2px solid #e7b947;
+#stars{
+position:fixed;
+inset:0;
+pointer-events:none;
+z-index:-1;
+background:radial-gradient(ellipse at center,#42205b,#090510 75%);
 }
+.star{
+position:absolute;
+color:#ffe4a0;
+animation:shine 3s infinite alternate;
+}
+@keyframes shine{
+from{opacity:.15}
+to{opacity:1}
+}
+header{padding:24px 10px 12px}
 h1{
- color:#f6cd65;
- font-size:28px;
- margin:0;
+font-size:28px;
+letter-spacing:3px;
+margin:0;
+}
+.subtitle{
+font-size:16px;
+letter-spacing:6px;
+margin-top:8px;
 }
 #status{
- font-size:12px;
- margin-top:8px;
- color:orange;
+font:12px Arial;
+margin:15px;
+color:orange;
 }
-#stage{
- position:relative;
- height:55dvh;
- overflow:hidden;
- background:radial-gradient(ellipse at top,#84437b,#29152f 65%,#100b16);
+.room{
+padding:12px;
+max-width:550px;
+margin:auto;
 }
-.lights{
- text-align:center;
- font-size:30px;
- color:gold;
- letter-spacing:15px;
- padding-top:15px;
+.moon{
+font-size:40px;
+margin:8px;
 }
-#dancers{
- position:absolute;
- bottom:20px;
- width:100%;
- display:flex;
- flex-wrap:wrap;
- justify-content:center;
- align-items:end;
+.ball{
+width:190px;
+height:190px;
+border-radius:50%;
+margin:20px auto 0;
+background:radial-gradient(circle at 35% 25%,
+#fff 0%,#d8baff 8%,#a660e0 24%,
+#542b8d 50%,#1a0935 80%);
+box-shadow:0 0 30px #a75cff,
+0 0 80px #7635aa,
+inset 0 0 30px #e2c8ff;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:65px;
+animation:pulse 3s infinite alternate;
 }
-.person{
- width:20%;
- text-align:center;
+@keyframes pulse{
+from{transform:scale(.96)}
+to{transform:scale(1.04)}
 }
-.name{
- background:#000b;
- border-radius:8px;
- font-size:11px;
- padding:5px 2px;
- overflow:hidden;
- text-overflow:ellipsis;
- white-space:nowrap;
+.base{
+width:150px;
+height:24px;
+background:linear-gradient(#e5bd64,#65421e);
+border-radius:50%;
+margin:auto;
 }
-.bug{
- width:100%;
- max-width:100px;
- animation:halay .65s infinite ease-in-out;
- transform-origin:bottom center;
+.cards{
+display:flex;
+justify-content:center;
+gap:15px;
+margin:30px 0;
 }
-@keyframes halay{
- 0%,100%{transform:translateY(0) rotate(-9deg)}
- 50%{transform:translateY(-13px) rotate(9deg)}
+.card{
+width:75px;
+height:110px;
+border:2px solid #d8ad59;
+border-radius:9px;
+background:linear-gradient(145deg,#321447,#10081c);
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:38px;
+box-shadow:0 0 15px #8052a855;
+transition:transform .6s;
 }
-#leader{
- text-align:center;
- padding:12px;
- color:#ffd56a;
- background:#1c1424;
- font-weight:bold;
+.card.active{
+transform:translateY(-12px) rotate(5deg);
+box-shadow:0 0 25px #e8c16c;
 }
-#ranking{
- padding:10px 20px;
- font-size:13px;
+.reading{
+border:1px solid #b18a4a;
+border-radius:16px;
+background:#130b20dd;
+padding:20px;
+min-height:170px;
 }
-.rank{
- display:flex;
- justify-content:space-between;
- padding:5px;
- border-bottom:1px solid #ffffff20;
+#person{
+font-size:23px;
+color:#fff0c4;
+overflow-wrap:anywhere;
 }
-footer{
- position:fixed;
- bottom:0;
- width:100%;
- text-align:center;
- background:#080808;
- padding:12px;
- color:#ffcf62;
- font-weight:bold;
+#sign{
+font-size:14px;
+margin:10px;
+color:#c6a3ed;
 }
-#notice{
- position:absolute;
- top:65px;
- width:100%;
- text-align:center;
- color:#ffe17b;
- font-weight:bold;
+#message{
+font-size:18px;
+line-height:1.6;
+color:#fff;
+overflow-wrap:anywhere;
+}
+.gifts{
+margin:20px 0;
+padding:15px;
+border-top:1px solid #80613b;
+border-bottom:1px solid #80613b;
+font-size:15px;
+line-height:2;
 }
 button{
- background:#e7b947;
- border:0;
- border-radius:8px;
- padding:7px 12px;
- margin-top:7px;
+background:#e4bd65;
+color:#21122d;
+border:0;
+border-radius:8px;
+padding:11px 16px;
+margin:5px;
+font-weight:bold;
 }
+small{
+display:block;
+font:11px Arial;
+color:#ad9bbf;
+margin:15px;
+}
+.controls{padding:10px}
 </style>
 </head>
+
 <body>
+
+<div id="stars"></div>
 
 <header>
 <h1>BOŞ BAKANLIĞI</h1>
-<div>🪳 BÖCEKLERİN DÜĞÜNÜ 🪳</div>
-<div id="status">TikTok bağlantısı bekleniyor...</div>
-<button onclick="fullscreen()">Tam ekran</button>
+<div class="subtitle">KADER ODASI</div>
+<div id="status">● TikTok yayını bekleniyor</div>
 </header>
 
-<div id="stage">
-<div class="lights">✦ ✦ ✦ ✦</div>
-<div id="notice">Halaya hoş geldiniz!</div>
-<div id="dancers"></div>
+<main class="room">
+
+<div class="moon">☾ ✦ ☽</div>
+
+<div class="ball" id="ball">✧</div>
+<div class="base"></div>
+
+<div class="cards">
+<div class="card">☾</div>
+<div class="card">✦</div>
+<div class="card">☀</div>
 </div>
 
-<div id="leader">👑 Halay başı bekleniyor</div>
-<div id="ranking"></div>
+<div class="reading">
+<div id="person">Kader Odasına Hoş Geldin</div>
+<div id="sign">Burcunu yorumlara yaz</div>
+<div id="message">
+Kristal küre hazır.
+İlk misafirimizi bekliyoruz...
+</div>
+</div>
 
-<footer>🌹 GÜL GÖNDER, HALAYA KATIL!</footer>
+<div class="gifts">
+🌹 Gül — Günlük fal<br>
+❤️ Kalp — Aşk falı<br>
+🎁 Büyük hediye — Detaylı fal<br>
+💬 Yorumlara burcunu yaz
+</div>
+
+<div class="controls" id="controls">
+<button onclick="enableSound()">Sesi Aç</button>
+<button onclick="test()">Test Falı</button>
+<button onclick="fullscreen()">Tam Ekran</button>
+</div>
+
+<small>
+Fal ve burç yorumları tamamen
+eğlence amaçlıdır.
+</small>
+
+</main>
 
 <script>
 const socket = io();
-const players = new Map();
 
-players.set("Bakan",{name:"Bakan",score:0});
-players.set("Başkan",{name:"Başkan",score:0});
+let soundEnabled = false;
+let busy = false;
+const queue = [];
 
-function bug(gold){
-const color=gold?"#e9b949":"#eee8df";
-return `
-<svg class="bug" viewBox="0 0 100 160">
-<g stroke="#291a13" stroke-width="6"
-stroke-linecap="round" fill="none">
-<path d="M38 30 Q20 0 10 8"/>
-<path d="M62 30 Q80 0 90 8"/>
-<path d="M32 70 L3 65"/>
-<path d="M68 70 L97 65"/>
-<path d="M32 95 L12 110"/>
-<path d="M68 95 L88 110"/>
-<path d="M38 120 L22 150"/>
-<path d="M62 120 L78 150"/>
-</g>
-<ellipse cx="50" cy="90" rx="29" ry="42"
-fill="#633a25" stroke="#291a13" stroke-width="3"/>
-<ellipse cx="50" cy="40" rx="25" ry="22"
-fill="#633a25"/>
-<ellipse cx="39" cy="38" rx="10" ry="12" fill="white"/>
-<ellipse cx="61" cy="38" rx="10" ry="12" fill="white"/>
-<circle cx="41" cy="40" r="5"/>
-<circle cx="59" cy="40" r="5"/>
-<path d="M40 53 Q50 61 60 53"
-stroke="white" stroke-width="2" fill="none"/>
-<path d="M25 65 L50 85 L75 65 L70 119 H30Z"
-fill="${color}"/>
-<path d="M25 65 L38 76 L33 120 H21Z" fill="#181818"/>
-<path d="M75 65 L62 76 L67 120 H79Z" fill="#181818"/>
-<path d="M38 66 L62 78 V66 L38 78Z" fill="#111"/>
-${gold?'<path d="M25 22 L20 5 L38 15 L50 0 L62 15 L80 5 L75 22Z" fill="gold"/>':''}
-</svg>`;
+const daily = [
+"Bugünün teması yenilik. Kendine küçük bir değişiklik yapma fırsatı ver.",
+"Bugün biraz dinlenmek ve kendine zaman ayırmak iyi gelebilir.",
+"Tarot kartın yıldız. Hayallerini hatırlamak için güzel bir gün.",
+"Bugünün sembolü güneş. Küçük mutlulukların tadını çıkar.",
+"Bugünün teması cesaret. Ertelediğin küçük bir işe başlayabilirsin.",
+"Kartların sana sabırlı olmayı ve kendi ritmini bulmayı hatırlatıyor."
+];
+
+const love = [
+"Aşk kartının teması iletişim. Duygularını açıkça ifade etmeyi unutma.",
+"Kalbinin sembolü ay. Kendine ve duygularına zaman tanı.",
+"Bugünün aşk teması güven ve karşılıklı anlayış.",
+"Kartların romantik bir hikayeyi simgeliyor. Güzel anların kıymetini bil.",
+"Aşk kartın yıldız. Kendini sevmek de romantizmin bir parçasıdır."
+];
+
+const zodiac = {
+"koç":"Enerjini güzel bir başlangıca yönlendirebilirsin.",
+"boğa":"Bugün huzur ve konfor senin temaların.",
+"ikizler":"Merakını yeni fikirlerle besle.",
+"yengeç":"Kendine ve sevdiklerine zaman ayır.",
+"aslan":"Yaratıcılığını göstermekten çekinme.",
+"başak":"Her şeyin kusursuz olması gerekmiyor.",
+"terazi":"Denge ve uyum bugünün teması.",
+"akrep":"Duygularını anlamak için kendine zaman ver.",
+"yay":"Yeni şeyler öğrenmenin keyfini çıkar.",
+"oğlak":"Küçük adımların değerini unutma.",
+"kova":"Farklı fikirlerine alan aç.",
+"balık":"Hayal gücünü yaratıcı bir işe yönlendir."
+};
+
+const tarot = [
+"Yıldız","Güneş","Ay",
+"Dünya","Güç","Denge"
+];
+
+function random(arr){
+return arr[Math.floor(Math.random()*arr.length)];
 }
 
-function render(){
-const stage=document.getElementById("dancers");
-stage.replaceChildren();
+function enableSound(){
+if(!("speechSynthesis" in window)){
+alert("Tarayıcı seslendirmeyi desteklemiyor.");
+return;
+}
+soundEnabled = true;
+speak("Kader Odasına hoş geldiniz.");
+}
 
-const sorted=[...players.values()]
-.sort((a,b)=>b.score-a.score);
+function speak(text,done){
+if(!soundEnabled || !("speechSynthesis" in window)){
+if(done) setTimeout(done,8000);
+return;
+}
 
-sorted.slice(0,15).forEach((p,i)=>{
- const el=document.createElement("div");
- el.className="person";
+const voice = new SpeechSynthesisUtterance(text);
+voice.lang = "tr-TR";
+voice.rate = 0.88;
+voice.pitch = 1.05;
 
- const name=document.createElement("div");
- name.className="name";
- name.textContent=p.name;
+const voices = speechSynthesis.getVoices();
+const turkish = voices.find(v=>v.lang==="tr-TR");
+if(turkish) voice.voice = turkish;
 
- el.appendChild(name);
+let finished = false;
+function finish(){
+if(finished)return;
+finished = true;
+if(done)done();
+}
+voice.onend = finish;
+voice.onerror = finish;
+speechSynthesis.speak(voice);
+setTimeout(finish,45000);
+}
 
- const art=document.createElement("div");
- art.innerHTML=bug(p.score>=10);
- art.firstElementChild.style.animationDelay=(i%3)*0.08+"s";
- el.appendChild(art);
- stage.appendChild(el);
-});
+function addReading(data){
+if(queue.length>=100)return;
+queue.push(data);
+nextReading();
+}
 
-const best=sorted[0];
+function nextReading(){
+if(busy || queue.length===0)return;
+busy = true;
 
-document.getElementById("leader").textContent=
- best.score>0?"👑 Halay başı: "+best.name:
- "👑 Halay başı bekleniyor";
+const data = queue.shift();
+const name = String(data.nickname || data.user || "Misafir");
+const sign = data.sign || "";
 
-const ranking=document.getElementById("ranking");
-ranking.replaceChildren();
+let text = random(data.type==="ask"?love:daily);
 
-sorted.filter(p=>p.score>0).slice(0,5)
-.forEach((p,i)=>{
- const row=document.createElement("div");
- row.className="rank";
+if(data.type==="detayli"){
+text += " "+random(love);
+}
 
- const left=document.createElement("span");
- left.textContent=(i+1)+". "+p.name;
+if(zodiac[sign]){
+text += " "+zodiac[sign];
+}
 
- const right=document.createElement("span");
- right.textContent="💎 "+p.score;
+const card = random(tarot);
 
- row.append(left,right);
- ranking.appendChild(row);
-});
+document.getElementById("person").textContent = name;
+document.getElementById("sign").textContent =
+(sign ? sign.toUpperCase()+" | ":"")+"Tarot: "+card;
+
+document.getElementById("message").textContent = text;
+document.getElementById("ball").textContent = "✦";
+
+const cards = document.querySelectorAll(".card");
+cards.forEach(c=>c.classList.remove("active"));
+random([...cards]).classList.add("active");
+
+speak(
+name+". Eğlencelik fal yorumun. "+text,
+()=>{
+setTimeout(()=>{
+busy=false;
+nextReading();
+},2000);
+}
+);
 }
 
 socket.on("status",status=>{
- const el=document.getElementById("status");
- el.textContent=status==="connected"?
- "🟢 TikTok bağlantısı aktif":
- "🟠 TikTok yayını bekleniyor";
- el.style.color=status==="connected"?"#63ef8a":"orange";
+const el=document.getElementById("status");
+
+if(status==="connected"){
+el.textContent="● TikTok bağlantısı aktif";
+el.style.color="#66ff99";
+}else{
+el.textContent="● TikTok yayını bekleniyor";
+el.style.color="orange";
+}
 });
 
 socket.on("disconnect",()=>{
- document.getElementById("status").textContent=
- "🔴 Sunucu bağlantısı kesildi";
+document.getElementById("status").textContent=
+"● Sunucu bağlantısı kesildi";
 });
 
-socket.on("gift",data=>{
- const key=String(data.username||"Misafir");
- const points=(Number(data.diamonds)||1)*
- (Number(data.count)||1);
+socket.on("fal",addReading);
 
- if(!players.has(key)){
- players.set(key,{name:key,score:0});
- }
-
- players.get(key).score+=points;
-
- document.getElementById("notice").textContent=
- "🎉 "+key+" halaya katıldı!";
-
- render();
+socket.on("burc",data=>{
+if(!busy){
+document.getElementById("sign").textContent =
+data.user+" | "+data.sign.toUpperCase();
+}
 });
 
-function fullscreen(){
- if(document.documentElement.requestFullscreen){
- document.documentElement.requestFullscreen()
- .catch(()=>{});
- }
+function test(){
+addReading({
+nickname:"Test Misafiri",
+sign:"aslan",
+type:"detayli"
+});
 }
 
-render();
+function fullscreen(){
+if(document.documentElement.requestFullscreen){
+document.documentElement.requestFullscreen()
+.catch(()=>{});
+}
+}
+
+for(let i=0;i<65;i++){
+const star=document.createElement("span");
+star.className="star";
+star.textContent="✦";
+star.style.left=Math.random()*100+"%";
+star.style.top=Math.random()*100+"%";
+star.style.fontSize=(5+Math.random()*10)+"px";
+star.style.animationDelay=Math.random()*4+"s";
+document.getElementById("stars").appendChild(star);
+}
 </script>
+
 </body>
 </html>
