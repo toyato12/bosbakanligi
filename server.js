@@ -13,15 +13,16 @@ app.use(express.static("public"));
 const username =
 process.env.TIKTOK_USERNAME || "bosbakanligi";
 
+const users = new Map();
+
 const signs =
 "koç boğa ikizler yengeç aslan başak terazi akrep yay oğlak kova balık".split(" ");
-
-const users = new Map();
 
 let online = false;
 let connecting = false;
 let timer;
 let room;
+let lastGift = null;
 
 function person(d){
 
@@ -57,15 +58,14 @@ return users.get(id);
 
 }
 
-function reward(p,type,reason,paid=false,count=1){
+function reward(p,type,reason,paid=false){
 
 io.emit("reading",{
 name:p.name,
 sign:p.sign,
 type,
 reason,
-paid,
-count
+paid
 });
 
 }
@@ -79,10 +79,15 @@ message
 
 }
 
+function speak(text){
+
+io.emit("voice",text);
+
+}
+
 function retry(){
 
 clearTimeout(timer);
-
 timer=setTimeout(connect,15000);
 
 }
@@ -135,9 +140,11 @@ count:p.likes
 });
 
 for(const [goal,type] of [
+
 [100,"daily"],
 [500,"love"],
 [1000,"triple"]
+
 ]){
 
 if(old<goal && p.likes>=goal){
@@ -145,6 +152,11 @@ if(old<goal && p.likes>=goal){
 reward(
 p,type,
 goal+" beğeni ödülü"
+);
+
+speak(
+p.name+", "+goal+
+" beğenin için teşekkürler. Kartın sıraya alındı."
 );
 
 }
@@ -163,6 +175,11 @@ p.follow=true;
 
 notice(p,"takibin için teşekkürler!");
 
+speak(
+p.name+
+", aramıza hoş geldin. Takibin için teşekkür ederiz."
+);
+
 reward(p,"luck","Takip ödülü");
 
 }
@@ -176,6 +193,13 @@ const p=person(d);
 if(p && !p.share){
 
 p.share=true;
+
+notice(p,"paylaşımın için teşekkürler!");
+
+speak(
+p.name+
+", yayınımızı paylaştığın için teşekkürler."
+);
 
 reward(p,"wish","Paylaşım ödülü");
 
@@ -213,7 +237,7 @@ reward(p,"daily","Burç yorumu");
 
 });
 
-// VIP HEDIYE SISTEMI
+// HEDIYE SISTEMI
 
 c.on("gift",d=>{
 
@@ -234,7 +258,7 @@ d.giftDetails?.giftName ||
 "Hediye"
 );
 
-const g=gift.toLocaleLowerCase("tr");
+const g=gift.toLowerCase();
 
 const count=Number(d.repeatCount)||1;
 
@@ -245,43 +269,86 @@ d.giftDetails?.diamondCount ||
 )*count;
 
 let type="special";
+let icon="🎁";
+let label=gift;
 
 if(/lion|aslan/.test(g)){
+
 type="vip";
-}
-else if(/galaxy|galaksi/.test(g)){
+icon="🦁";
+label="Aslan";
+
+}else if(/galaxy|galaksi/.test(g)){
+
 type="galaxy";
-}
-else if(/donut|doughnut/.test(g)){
+icon="🌌";
+label="Galaksi";
+
+}else if(/donut|doughnut/.test(g)){
+
 type="triple";
-}
-else if(/coffee|kahve/.test(g)){
+icon="🍩";
+label="Donut";
+
+}else if(/coffee|kahve/.test(g)){
+
 type="career";
-}
-else if(/butterfly|kelebek/.test(g)){
+icon="☕";
+label="Kahve";
+
+}else if(/butterfly|kelebek/.test(g)){
+
 type="change";
-}
-else if(/tulip|lale/.test(g)){
+icon="🦋";
+label="Kelebek";
+
+}else if(/tulip|lale/.test(g)){
+
 type="wish";
-}
-else if(/heart|kalp/.test(g)){
+icon="🌷";
+label="Lale";
+
+}else if(/heart|kalp/.test(g)){
+
 type="love";
-}
-else if(/rose|gül/.test(g)){
+icon="❤️";
+label="Kalp";
+
+}else if(/rose|gül/.test(g)){
+
 type="daily";
-}
-else if(value>=20){
+icon="🌹";
+label="Gül";
+
+}else if(value>=20){
+
 type="triple";
+
 }
 
+lastGift={
+name:p.name,
+gift:label,
+icon,
+count
+};
+
+io.emit("giftInfo",lastGift);
+
 notice(
-p,gift+" hediyen için teşekkürler!"
+p,label+" hediyen için teşekkürler!"
+);
+
+speak(
+p.name+", "+
+count+" adet "+label+
+" hediyen için çok teşekkür ederiz. Özel kartların sıraya alındı."
 );
 
 reward(
 p,type,
-gift+" × "+count,
-true,count
+icon+" "+label+" × "+count,
+true
 );
 
 });
@@ -305,7 +372,11 @@ const state=await c.connect();
 const next=state?.roomId;
 
 if(next && room && next!==room){
+
 users.clear();
+lastGift=null;
+io.emit("giftInfo",null);
+
 }
 
 if(next)room=next;
@@ -333,7 +404,15 @@ connecting=false;
 }
 
 io.on("connection",s=>{
+
 s.emit("status",online);
+
+if(lastGift){
+
+s.emit("giftInfo",lastGift);
+
+}
+
 });
 
 server.listen(
