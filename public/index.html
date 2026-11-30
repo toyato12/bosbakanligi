@@ -1,343 +1,1564 @@
 
-const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
-const lib = require("tiktok-live-connector");
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaderin Fısıltısı VIP</title>
 
-const app = express();
-const server = http.createServer(app);
-const io = new Server(server);
+<script src="/socket.io/socket.io.js"></script>
 
-app.use(express.static("public"));
+<style>
 
-const username =
-process.env.TIKTOK_USERNAME || "bosbakanligi";
+*{box-sizing:border-box}
 
-const signs =
-"koç boğa ikizler yengeç aslan başak terazi akrep yay oğlak kova balık".split(" ");
+:root{
+--gold:#f4d28b;
+--purple:#c18aff;
+}
 
-const users = new Map();
+body{
+margin:0;
+color:var(--gold);
+background:#100719;
+font-family:Georgia,serif;
+text-align:center;
+overflow:hidden;
+}
 
-let online = false;
-let connecting = false;
-let timer;
-let room;
-
-function person(d){
-
-const u = d.user || {};
-
-const id = String(
-d.userId || u.userId ||
-d.uniqueId || u.uniqueId || ""
+#sky{
+position:fixed;
+inset:0;
+z-index:-2;
+background:radial-gradient(
+ellipse at 25% 45%,
+#542577,#100719 75%
 );
+animation:skyMove 10s infinite alternate;
+}
 
-if(!id)return null;
+#mist{
+position:fixed;
+inset:-30%;
+z-index:-1;
+background:
+radial-gradient(circle at 20% 30%,
+#a44dce33,transparent 35%),
+radial-gradient(circle at 70% 60%,
+#7045bd44,transparent 40%);
+animation:spin 60s linear infinite;
+pointer-events:none;
+}
 
-if(!users.has(id)){
+header{
+padding:8px 5px 2px;
+}
 
-users.set(id,{
-id,
-name:String(
-d.nickname || u.nickname ||
-d.uniqueId || u.uniqueId ||
-"Misafir"
-).slice(0,60),
-likes:0,
-sign:"",
-follow:false,
-share:false,
-comment:false,
-last:0
+h1{
+margin:0;
+font-size:clamp(18px,3.5vw,32px);
+letter-spacing:3px;
+text-shadow:0 0 20px #e4bc73;
+}
+
+.subtitle{
+font-size:11px;
+color:#d8b9ef;
+margin:4px;
+}
+
+#notice{
+height:27px;
+font-size:13px;
+padding:5px;
+color:#ffe6b0;
+overflow:hidden;
+}
+
+main{
+display:grid;
+grid-template-columns:28% 43% 29%;
+align-items:center;
+width:96%;
+margin:auto;
+}
+
+.visual{
+padding:5px;
+}
+
+.orb{
+position:relative;
+width:min(36vh,24vw,210px);
+aspect-ratio:1;
+margin:6px auto;
+display:grid;
+place-items:center;
+}
+
+.ring{
+position:absolute;
+inset:0;
+border:2px dashed #dfb56b;
+border-radius:50%;
+animation:spin 18s linear infinite;
+}
+
+.ring.two{
+inset:8%;
+border:2px dotted #c28dff;
+animation:spin 9s linear infinite reverse;
+}
+
+.zodiac{
+position:absolute;
+inset:-7%;
+animation:spin 45s linear infinite;
+}
+
+.zodiac span{
+position:absolute;
+font-size:14px;
+color:#e5bf78;
+}
+
+#ball{
+width:73%;
+aspect-ratio:1;
+border-radius:50%;
+background:radial-gradient(
+circle at 30% 25%,
+#fff,#d7aaff 12%,
+#8a4ac4 35%,
+#35154e 70%
+);
+box-shadow:
+0 0 25px #a35cf4,
+0 0 45px #a35cf4;
+display:grid;
+place-items:center;
+font-size:42px;
+animation:pulse 2s infinite alternate;
+touch-action:manipulation;
+}
+
+.base{
+width:45%;
+height:12px;
+border-radius:50%;
+background:linear-gradient(
+#e4bd72,#795023
+);
+margin:auto;
+}
+
+.cards{
+display:flex;
+justify-content:center;
+gap:5px;
+margin-top:10px;
+}
+
+.card{
+width:36px;
+height:51px;
+border:1px solid #dbb86e;
+border-radius:6px;
+background:linear-gradient(
+145deg,#51296e,#1a0c2b
+);
+display:grid;
+place-items:center;
+font-size:20px;
+animation:float 2s infinite alternate;
+}
+
+.card:nth-child(2){
+animation-delay:.5s;
+}
+
+.card:nth-child(3){
+animation-delay:1s;
+}
+
+.card.active{
+background:#b38548;
+color:white;
+box-shadow:0 0 22px gold;
+animation:flip .7s ease;
+}
+
+.reading{
+border:1px solid #bd965a;
+border-radius:13px;
+background:#1b0e2cdd;
+padding:12px 8px;
+min-height:145px;
+max-height:56vh;
+overflow:auto;
+}
+
+#name{
+font-size:clamp(16px,2.8vw,26px);
+color:#ffe8b8;
+overflow-wrap:anywhere;
+}
+
+#cardName{
+font-size:13px;
+color:#d8aaff;
+margin:7px;
+}
+
+#message{
+font-size:clamp(12px,2.1vw,19px);
+line-height:1.4;
+color:#fff;
+}
+
+#reason{
+font-size:12px;
+margin-top:8px;
+color:#eec97e;
+}
+
+#progress{
+height:3px;
+margin-top:10px;
+background:#4b305e;
+overflow:hidden;
+border-radius:5px;
+}
+
+#bar{
+height:100%;
+width:0;
+background:#e8bf70;
+}
+
+.giftPanel{
+margin-left:8px;
+border:1px solid #896737;
+border-radius:10px;
+padding:5px;
+background:#180d26dd;
+}
+
+.giftTitle{
+font-size:12px;
+font-weight:bold;
+padding:4px;
+border-bottom:1px solid #74552e;
+}
+
+.gift{
+display:flex;
+align-items:center;
+gap:5px;
+text-align:left;
+padding:4px 2px;
+border-bottom:1px solid #ffffff0d;
+}
+
+.gift:last-child{
+border-bottom:0;
+}
+
+.gift .emoji{
+font-size:17px;
+width:24px;
+text-align:center;
+}
+
+.gift b{
+display:block;
+font-size:11px;
+}
+
+.gift small{
+display:block;
+font-size:10px;
+color:#d5bce9;
+}
+
+footer{
+padding:7px;
+}
+
+#hint{
+font-size:clamp(12px,2.5vw,19px);
+color:#ffe1a0;
+margin:4px;
+}
+
+.free{
+font-size:11px;
+color:#d9c0ed;
+}
+
+.disclaimer{
+font-size:9px;
+color:#c4accf;
+margin-top:4px;
+}
+
+.particle{
+position:fixed;
+pointer-events:none;
+z-index:5;
+animation:particle 2.8s forwards;
+}
+
+.star{
+position:absolute;
+pointer-events:none;
+animation:twinkle 3s infinite alternate;
+}
+
+#special{
+display:none;
+position:fixed;
+inset:0;
+z-index:7;
+background:#10051bcc;
+align-items:center;
+justify-content:center;
+flex-direction:column;
+pointer-events:none;
+}
+
+#special.show{
+display:flex;
+animation:appear .5s ease;
+}
+
+#specialIcon{
+font-size:75px;
+animation:pulse 1s infinite alternate;
+}
+
+#specialTitle{
+font-size:clamp(24px,5vw,45px);
+color:#ffdf91;
+text-shadow:0 0 30px gold;
+margin:10px;
+}
+
+#specialName{
+font-size:22px;
+color:white;
+}
+
+body.vip #sky{
+background:radial-gradient(
+ellipse at center,#a87526,#180d05 80%
+);
+}
+
+body.galaxy #sky{
+background:radial-gradient(
+ellipse at center,#2349a8,#10051f 80%
+);
+}
+
+body.love #sky{
+background:radial-gradient(
+ellipse at center,#a32965,#210719 80%
+);
+}
+
+#panel{
+display:none;
+position:fixed;
+inset:0;
+z-index:99;
+background:#10071ef5;
+align-items:center;
+justify-content:center;
+}
+
+#panel.open{
+display:flex;
+}
+
+#panel section{
+border:1px solid gold;
+border-radius:12px;
+padding:14px;
+max-height:95vh;
+overflow:auto;
+max-width:350px;
+}
+
+button{
+background:#e6c17a;
+border:0;
+border-radius:7px;
+padding:10px;
+margin:4px;
+color:#23132c;
+font-weight:bold;
+}
+
+@keyframes spin{
+to{transform:rotate(360deg)}
+}
+
+@keyframes float{
+to{transform:translateY(-7px)}
+}
+
+@keyframes pulse{
+to{
+transform:scale(1.05);
+filter:brightness(1.3);
+}
+}
+
+@keyframes skyMove{
+to{filter:hue-rotate(25deg)}
+}
+
+@keyframes twinkle{
+from{opacity:.1}
+to{opacity:1}
+}
+
+@keyframes flip{
+0%{transform:rotateY(180deg)}
+100%{transform:rotateY(0)}
+}
+
+@keyframes appear{
+from{opacity:0;transform:scale(.8)}
+to{opacity:1;transform:scale(1)}
+}
+
+@keyframes particle{
+0%{
+opacity:0;
+transform:translateY(0) rotate(0);
+}
+20%{opacity:1}
+100%{
+opacity:0;
+transform:translateY(-180px) rotate(160deg);
+}
+}
+
+@media(orientation:portrait){
+
+body{overflow:auto}
+
+main{
+grid-template-columns:1fr;
+}
+
+.orb{
+width:43vw;
+max-width:190px;
+}
+
+.reading{
+margin:12px 0;
+max-height:none;
+}
+
+.giftPanel{
+margin:0;
+display:grid;
+grid-template-columns:1fr 1fr;
+}
+
+.giftTitle{
+grid-column:1/-1;
+}
+
+}
+
+body.wide main{
+grid-template-columns:28% 43% 29%;
+}
+
+body.wide .orb{
+width:min(36vh,24vw,210px);
+}
+
+body.wide .giftPanel{
+display:block;
+margin-left:8px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div id="sky"></div>
+<div id="mist"></div>
+
+<header>
+
+<h1>✧ KADERİN FISILTISI ✧</h1>
+
+<div class="subtitle">
+Her kalbin anlatılmayı bekleyen bir hikâyesi vardır.
+</div>
+
+<div id="notice">
+✨ Yıldızların dünyasına hoş geldiniz ✨
+</div>
+
+</header>
+
+<main>
+
+<div class="visual">
+
+<div class="orb">
+
+<div class="ring"></div>
+<div class="ring two"></div>
+<div class="zodiac" id="zodiac"></div>
+
+<div id="ball">✦</div>
+
+</div>
+
+<div class="base"></div>
+
+<div class="cards">
+
+<div class="card">☾</div>
+<div class="card">✦</div>
+<div class="card">☀</div>
+
+</div>
+
+</div>
+
+<div class="reading">
+
+<div id="name">Yıldızların Mesajı</div>
+
+<div id="cardName">✧ Tarot Odası ✧</div>
+
+<div id="message">
+Kristal küre yeni misafirini bekliyor...
+</div>
+
+<div id="reason"></div>
+
+<div id="progress">
+<div id="bar"></div>
+</div>
+
+</div>
+
+<div class="giftPanel">
+
+<div class="giftTitle">
+🎁 HEDİYE KARŞILIKLARI
+</div>
+
+<div class="gift">
+<span class="emoji">🌹</span>
+<div><b>Gül</b>
+<small>Özel günlük fal</small></div>
+</div>
+
+<div class="gift">
+<span class="emoji">❤️</span>
+<div><b>Kalp</b>
+<small>Aşk ve ilişki</small></div>
+</div>
+
+<div class="gift">
+<span class="emoji">🌷</span>
+<div><b>Lale</b>
+<small>Dilek kartı</small></div>
+</div>
+
+<div class="gift">
+<span class="emoji">🦋</span>
+<div><b>Kelebek</b>
+<small>Yeni başlangıçlar</small></div>
+</div>
+
+<div class="gift">
+<span class="emoji">☕</span>
+<div><b>Kahve</b>
+<small>Kariyer ve para</small></div>
+</div>
+
+<div class="gift">
+<span class="emoji">🍩</span>
+<div><b>Donut</b>
+<small>3 kartlı tarot</small></div>
+</div>
+
+<div class="gift">
+<span class="emoji">🌌</span>
+<div><b>Galaksi</b>
+<small>7 kartlı özel tarot</small></div>
+</div>
+
+<div class="gift">
+<span class="emoji">🦁</span>
+<div><b>Aslan</b>
+<small>12 kartlı VIP tarot</small></div>
+</div>
+
+</div>
+
+</main>
+
+<footer>
+
+<div id="hint">
+❤️ 100 beğeni gönder, kartın açılsın!
+</div>
+
+<div class="free">
+100 ❤️ Günlük • 500 ❤️ Aşk •
+1000 ❤️ 3 Kart • 👤 Takip: Şans
+</div>
+
+<div class="disclaimer">
+Sembolik tarot yorumları
+</div>
+
+</footer>
+
+<div id="special">
+
+<div id="specialIcon">🦁</div>
+
+<div id="specialTitle">
+VIP TAROT
+</div>
+
+<div id="specialName"></div>
+
+</div>
+
+<!-- GIZLI YONETIM PANELI -->
+
+<div id="panel">
+
+<section>
+
+<h2>Yönetim Paneli</h2>
+
+<p id="status">
+Bağlantı bekleniyor
+</p>
+
+<button onclick="audioStart()">
+Ses ve müzik aç
+</button>
+
+<button onclick="audioStop()">
+Ses ve müzik kapat
+</button>
+
+<button onclick="wide()">
+Yatay / Tam ekran
+</button>
+
+<button onclick="test()">
+Ses testi
+</button>
+
+<button onclick="queue.length=0">
+Sırayı temizle
+</button>
+
+<p id="queueInfo"></p>
+
+<p>Müzik seviyesi</p>
+
+<input type="range"
+min="0"
+max=".3"
+step=".01"
+value=".12"
+oninput="volume=+this.value;duck(busy)">
+
+<br>
+
+<button onclick="$('panel').classList.remove('open')">
+Yayına dön
+</button>
+
+</section>
+
+</div>
+
+<script>
+
+const $=id=>document.getElementById(id);
+
+const pick=a=>
+a[Math.floor(Math.random()*a.length)];
+
+const queue=[];
+
+let busy=false;
+let enabled=false;
+let speaking=false;
+let ctx;
+let gain;
+let musicTimer;
+let volume=.12;
+let taps=0;
+let lastTap=0;
+
+const tarot=[
+
+["Yıldız","Umut ve yeni başlangıçlar"],
+["Ay","Duygularını anlamak"],
+["Güneş","Neşe ve mutluluk"],
+["Denge","Hayatında uyum kurmak"],
+["Güç","Kendi değerini hatırlamak"],
+["Dünya","Yeni deneyimlere açık olmak"],
+["Ermiş","Kendine zaman ayırmak"],
+["İmparatoriçe","Yaratıcılık ve şefkat"],
+["İmparator","Kararlılık ve düzen"],
+["Adalet","Dengeli kararlar"],
+["Büyücü","Yeteneklerini keşfetmek"],
+["Aşıklar","Sevgi ve karşılıklı anlayış"],
+["Savaş Arabası","Hedeflerine odaklanmak"],
+["Kader Çarkı","Değişime uyum sağlamak"],
+["Mahkeme","Kendini yeniden değerlendirmek"],
+["Asılan Adam","Farklı bir bakış açısı"],
+["Kupa Ası","Duygusal yenilenme"],
+["Tılsım Ası","Yeni fırsatları değerlendirmek"]
+
+];
+
+const signs=
+"Koç Boğa İkizler Yengeç Aslan Başak Terazi Akrep Yay Oğlak Kova Balık".split(" ");
+
+const modes={
+
+daily:{
+title:"Günlük Tarot",
+icon:"🌹",
+count:1,
+text:[
+"Kendine küçük mutluluklar için zaman ayır.",
+"Bugün düşüncelerini toparlamak sana iyi gelebilir.",
+"Hayatındaki güzel ayrıntıları fark etmeye çalış."
+]
+},
+
+love:{
+title:"Aşk ve İlişki",
+icon:"❤️",
+count:2,
+text:[
+"İlişkilerinde samimiyet ve açık iletişime yer ver.",
+"Kalbinin ihtiyaçlarını anlamak için kendine zaman tanı.",
+"Sevgi kadar karşılıklı saygı da önemlidir."
+]
+},
+
+wish:{
+title:"Dilek Kartı",
+icon:"🌷",
+count:2,
+text:[
+"Hayallerine küçük ve gerçekçi adımlarla yaklaş.",
+"Senin için önemli olan dileklerini düşün.",
+"İsteklerini gerçekleştirmek için kendine fırsat tanı."
+]
+},
+
+change:{
+title:"Yeni Başlangıçlar",
+icon:"🦋",
+count:3,
+text:[
+"Yeni deneyimler sana farklı bakış açıları kazandırabilir.",
+"Geçmişten öğrendiklerinle yeni bir hikâye yaz.",
+"Değişim karşısında kendine anlayış göster."
+]
+},
+
+career:{
+title:"Kariyer ve Para",
+icon:"☕",
+count:3,
+text:[
+"Yeteneklerini geliştirmeye ve planlı ilerlemeye odaklan.",
+"Kararlarında gerçek bilgileri ve bütçeni dikkate al.",
+"Emek verdiğin alanlarda yeni şeyler öğrenmeye açık ol."
+]
+},
+
+triple:{
+title:"Üç Kartlı Tarot",
+icon:"🍩",
+count:3,
+text:[
+"Geçmişten öğren, bugünü değerlendir ve geleceğini kendi seçimlerinle şekillendir.",
+"Hayatındaki değişimleri anlamak için kendine zaman ver."
+]
+},
+
+galaxy:{
+title:"GALAKSİ ÖZEL TAROT",
+icon:"🌌",
+count:7,
+text:[
+"Yedi kartın ortak teması kendini keşfetmek, dengeni korumak ve yeni deneyimlere açık olmak."
+]
+},
+
+vip:{
+title:"ALTIN VIP TAROT",
+icon:"🦁",
+count:12,
+text:[
+"On iki kartın sana sunduğu sembolik temalar hayatının farklı yönlerini düşünmek için bir fırsat. Sevgi, sabır, yaratıcılık ve kendi seçimlerine değer vermeyi unutma."
+]
+},
+
+luck:{
+title:"Şans Kartı",
+icon:"🍀",
+count:1,
+text:[
+"Bugün yeni bir fırsatı değerlendirmek için kendine alan aç.",
+"Küçük adımların değerini unutma."
+]
+},
+
+special:{
+title:"Özel Tarot",
+icon:"🎁",
+count:2,
+text:[
+"Kendi yolculuğunda sana iyi gelen şeylere zaman ayır.",
+"Hayallerine ve yeteneklerine değer ver."
+]
+}
+
+};
+
+const hints=[
+
+"❤️ 100 beğeni: Günlük tarot",
+
+"💜 Takip et, şans kartını keşfet!",
+
+"💬 Burcunu yaz, kartını sistem seçsin!",
+
+"❤️ 500 beğeni: Aşk yorumu",
+
+"❤️ 1000 beğeni: Üç kartlı tarot",
+
+"🌹 Hediyene özel tarot kartları",
+
+"🌌 Galaksi: 7 kartlı özel gösteri",
+
+"🦁 Aslan: 12 kartlı VIP tarot"
+
+];
+
+let hi=0;
+
+setInterval(()=>{
+
+$("hint").textContent=
+hints[++hi%hints.length];
+
+},5500);
+
+// YILDIZLAR VE BURCLAR
+
+for(let i=0;i<65;i++){
+
+const s=document.createElement("span");
+
+s.className="star";
+
+s.textContent="✦";
+
+s.style.cssText=`
+left:${Math.random()*100}%;
+top:${Math.random()*100}%;
+font-size:${4+Math.random()*10}px;
+animation-delay:${Math.random()*5}s;
+`;
+
+$("sky").append(s);
+
+}
+
+const symbols=[
+"♈","♉","♊","♋","♌","♍",
+"♎","♏","♐","♑","♒","♓"
+];
+
+symbols.forEach((symbol,i)=>{
+
+const s=document.createElement("span");
+
+const a=i*Math.PI/6;
+
+s.textContent=symbol;
+
+s.style.left=
+(46+46*Math.cos(a))+"%";
+
+s.style.top=
+(46+46*Math.sin(a))+"%";
+
+$("zodiac").append(s);
+
 });
 
-}
+// ANIMASYONLAR
 
-return users.get(id);
+function particle(icon){
 
-}
+if(document.querySelectorAll(".particle").length>100)
+return;
 
-function reward(p,type,reason,paid=false,count=1){
+const p=document.createElement("span");
 
-io.emit("reading",{
-name:p.name,
-sign:p.sign,
-type,
-reason,
-paid,
-count
-});
+p.className="particle";
 
-}
+p.textContent=icon;
 
-function notice(p,message){
+p.style.left=Math.random()*95+"%";
 
-io.emit("notice",{
-name:p.name,
-message
-});
+p.style.top=(40+Math.random()*55)+"%";
+
+p.style.fontSize=
+(15+Math.random()*20)+"px";
+
+document.body.append(p);
+
+setTimeout(()=>p.remove(),2900);
 
 }
 
-function retry(){
+setInterval(()=>{
 
-clearTimeout(timer);
+particle(pick(["✦","✧","☾"]));
 
-timer=setTimeout(connect,15000);
+},1800);
+
+function burst(icon,n=15){
+
+for(let i=0;i<n;i++){
+
+setTimeout(()=>particle(icon),i*65);
 
 }
 
-async function connect(){
+}
 
-if(online || connecting)return;
+let noticeTimer;
 
-connecting=true;
+function notice(t){
+
+$("notice").textContent=t;
+
+clearTimeout(noticeTimer);
+
+noticeTimer=setTimeout(()=>{
+
+$("notice").textContent=
+"✨ Yıldızların mesajını keşfet ✨";
+
+},6000);
+
+}
+
+// GIZLI PANEL
+
+$("ball").onclick=()=>{
+
+if(Date.now()-lastTap>1500)
+taps=0;
+
+lastTap=Date.now();
+
+if(++taps>=5){
+
+taps=0;
+
+$("panel").classList.add("open");
+
+}
+
+};
+
+async function wide(){
+
+document.body.classList.toggle("wide");
 
 try{
 
-const C =
-lib.TikTokLiveConnection ||
-lib.WebcastPushConnection;
+if(!document.fullscreenElement){
 
-const c=new C(username,{
-processInitialData:false
-});
-
-c.on("member",d=>{
-
-const p=person(d);
-
-if(p && Date.now()-p.last>120000){
-
-p.last=Date.now();
-
-notice(p,"aramıza hoş geldin!");
+await document.documentElement
+.requestFullscreen();
 
 }
 
-});
+await screen.orientation?.lock?.("landscape");
 
-c.on("like",d=>{
+}catch(e){}
 
-const p=person(d);
-const n=Number(d.likeCount);
+}
 
-if(!p || !Number.isFinite(n) || n<=0)
-return;
+// OZEL FON MUZIGI
 
-const old=p.likes;
+function duck(on){
 
-p.likes+=n;
+if(ctx && gain){
 
-io.emit("likes",{
-name:p.name,
-count:p.likes
-});
-
-for(const [goal,type] of [
-[100,"daily"],
-[500,"love"],
-[1000,"triple"]
-]){
-
-if(old<goal && p.likes>=goal){
-
-reward(
-p,type,
-goal+" beğeni ödülü"
+gain.gain.setTargetAtTime(
+enabled?volume*(on?.18:1):0,
+ctx.currentTime,.3
 );
 
 }
 
 }
 
-});
+function tone(m,t,d,a){
 
-c.on("follow",d=>{
+if(!ctx || !gain)return;
 
-const p=person(d);
+const o=ctx.createOscillator();
+const g=ctx.createGain();
 
-if(p && !p.follow){
+o.type="sine";
 
-p.follow=true;
+o.frequency.value=
+440*2**((m-69)/12);
 
-notice(p,"takibin için teşekkürler!");
+g.gain.setValueAtTime(.001,t);
 
-reward(p,"luck","Takip ödülü");
-
-}
-
-});
-
-c.on("share",d=>{
-
-const p=person(d);
-
-if(p && !p.share){
-
-p.share=true;
-
-reward(p,"wish","Paylaşım ödülü");
-
-}
-
-});
-
-c.on("chat",d=>{
-
-const p=person(d);
-
-if(!p)return;
-
-const words=String(d.comment||"")
-.toLocaleLowerCase("tr")
-.split(/[^\p{L}]+/u);
-
-const sign=signs.find(
-s=>words.includes(s)
+g.gain.linearRampToValueAtTime(
+a,t+.08
 );
 
-if(sign){
-
-p.sign=sign;
-
-if(!p.comment){
-
-p.comment=true;
-
-reward(p,"daily","Burç yorumu");
-
-}
-
-}
-
-});
-
-// VIP HEDIYE SISTEMI
-
-c.on("gift",d=>{
-
-if(
-Number(
-d.giftType ??
-d.giftDetails?.giftType
-)===1 && !d.repeatEnd
-)return;
-
-const p=person(d);
-
-if(!p)return;
-
-const gift=String(
-d.giftName ||
-d.giftDetails?.giftName ||
-"Hediye"
+g.gain.exponentialRampToValueAtTime(
+.001,t+d
 );
 
-const g=gift.toLocaleLowerCase("tr");
+o.connect(g);
+g.connect(gain);
 
-const count=Number(d.repeatCount)||1;
+o.start(t);
+o.stop(t+d+.02);
 
-const value=Number(
-d.diamondCount ||
-d.giftDetails?.diamondCount ||
-0
-)*count;
-
-let type="special";
-
-if(/lion|aslan/.test(g)){
-type="vip";
-}
-else if(/galaxy|galaksi/.test(g)){
-type="galaxy";
-}
-else if(/donut|doughnut/.test(g)){
-type="triple";
-}
-else if(/coffee|kahve/.test(g)){
-type="career";
-}
-else if(/butterfly|kelebek/.test(g)){
-type="change";
-}
-else if(/tulip|lale/.test(g)){
-type="wish";
-}
-else if(/heart|kalp/.test(g)){
-type="love";
-}
-else if(/rose|gül/.test(g)){
-type="daily";
-}
-else if(value>=20){
-type="triple";
 }
 
-notice(
-p,gift+" hediyen için teşekkürler!"
+let chord=0;
+
+function music(){
+
+if(!enabled || !ctx)return;
+
+const chords=[
+[57,60,64,69],
+[53,57,60,65],
+[60,64,67,72],
+[55,59,62,67]
+];
+
+const c=chords[chord++%4];
+
+const t=ctx.currentTime+.05;
+
+c.forEach((n,i)=>
+tone(n,t+i*.48,2.8,.2)
 );
 
-reward(
-p,type,
-gift+" × "+count,
-true,count
-);
+tone(pick(c)+12,t+1.5,2,.08);
 
-});
-
-c.on("disconnected",()=>{
-
-online=false;
-
-io.emit("status",false);
-
-retry();
-
-});
-
-c.on("error",e=>{
-console.log(String(e));
-});
-
-const state=await c.connect();
-
-const next=state?.roomId;
-
-if(next && room && next!==room){
-users.clear();
 }
 
-if(next)room=next;
+function effect(vip=false){
 
-online=true;
+if(!enabled || !ctx)return;
 
-io.emit("status",true);
+const notes=vip
+?[60,64,67,72,76,84]
+:[72,76,79];
+
+notes.forEach((n,i)=>
+tone(n,ctx.currentTime+i*.18,1.4,.25)
+);
+
+}
+
+async function audioStart(){
+
+try{
+
+ctx=ctx||new(
+window.AudioContext||
+window.webkitAudioContext
+)();
+
+if(!gain){
+
+gain=ctx.createGain();
+
+gain.connect(ctx.destination);
+
+}
+
+await ctx.resume();
+
+enabled=true;
+
+duck(busy);
+
+clearInterval(musicTimer);
+
+music();
+
+musicTimer=setInterval(music,3400);
+
+if(!busy && !speaking){
+
+say(
+"Kaderin Fısıltısına hoş geldiniz.",
+()=>{}
+);
+
+}
 
 }catch(e){
 
-console.log(String(e));
-
-online=false;
-
-io.emit("status",false);
-
-retry();
-
-}finally{
-
-connecting=false;
+$("status").textContent=
+"Ses açılamadı: "+e.message;
 
 }
 
 }
 
-io.on("connection",s=>{
-s.emit("status",online);
+function audioStop(){
+
+enabled=false;
+
+clearInterval(musicTimer);
+
+duck(false);
+
+window.speechSynthesis?.cancel();
+
+}
+
+// TURKCE SESLENDIRME
+
+function say(text,done){
+
+if(!enabled || !window.speechSynthesis){
+
+setTimeout(done,
+Math.max(8000,text.length*55)
+);
+
+return;
+
+}
+
+const u=new SpeechSynthesisUtterance(text);
+
+u.lang="tr-TR";
+
+u.rate=.9;
+
+const v=speechSynthesis.getVoices()
+.find(v=>v.lang.startsWith("tr"));
+
+if(v)u.voice=v;
+
+speaking=true;
+
+let finished=false;
+
+const timer=setTimeout(()=>{
+
+speechSynthesis.cancel();
+
+finish();
+
+},90000);
+
+function finish(){
+
+if(finished)return;
+
+finished=true;
+
+speaking=false;
+
+clearTimeout(timer);
+
+done();
+
+}
+
+u.onend=finish;
+u.onerror=finish;
+
+speechSynthesis.speak(u);
+
+}
+
+function test(){
+
+if(!busy && !speaking){
+
+say("Ses kontrolü başarılı.",()=>{});
+
+}
+
+}
+
+// ONCELIKLI FAL SIRASI
+
+function add(d){
+
+if(!d)return;
+
+if(queue.length>=100){
+
+if(!d.paid)return;
+
+const freeIndex=
+queue.findLastIndex(x=>!x.paid);
+
+if(freeIndex>=0){
+
+queue.splice(freeIndex,1);
+
+}
+
+}
+
+if(d.paid){
+
+const i=queue.findIndex(x=>!x.paid);
+
+if(i===-1)queue.push(d);
+
+else queue.splice(i,0,d);
+
+}else{
+
+queue.push(d);
+
+}
+
+next();
+
+}
+
+function updateQueue(){
+
+$("queueInfo").textContent=
+"Bekleyen yorum: "+queue.length;
+
+}
+
+function specialShow(d,m){
+
+return new Promise(resolve=>{
+
+if(!d.paid){
+
+resolve();
+
+return;
+
+}
+
+$("specialIcon").textContent=m.icon;
+
+$("specialTitle").textContent=m.title;
+
+$("specialName").textContent=d.name;
+
+$("special").classList.add("show");
+
+effect(
+d.type==="vip" ||
+d.type==="galaxy"
+);
+
+burst(m.icon,
+d.type==="vip"?45:20
+);
+
+setTimeout(()=>{
+
+$("special").classList.remove("show");
+
+resolve();
+
+},d.type==="vip"?4500:2300);
+
 });
 
-server.listen(
-process.env.PORT||10000,
-"0.0.0.0",
-connect
+}
+
+async function next(){
+
+updateQueue();
+
+if(busy || !queue.length)return;
+
+busy=true;
+
+const d=queue.shift();
+
+updateQueue();
+
+const m=modes[d.type]||modes.daily;
+
+document.body.classList.remove(
+"vip","galaxy","love"
 );
+
+if(["vip","galaxy","love"].includes(d.type)){
+
+document.body.classList.add(d.type);
+
+}
+
+await specialShow(d,m);
+
+const chosen=[];
+
+const count=d.paid && d.type==="daily"
+?2:m.count;
+
+while(chosen.length<count){
+
+const c=pick(tarot);
+
+if(!chosen.includes(c)){
+
+chosen.push(c);
+
+}
+
+}
+
+$("name").textContent=d.name;
+
+$("reason").textContent=
+m.icon+" "+(d.reason||m.title);
+
+$("cardName").textContent=m.title;
+
+$("ball").textContent=m.icon;
+
+$("message").textContent=
+"Kartların karıştırılıyor...";
+
+const visualCards=
+[...document.querySelectorAll(".card")];
+
+visualCards.forEach(c=>{
+
+c.classList.remove("active");
+
+c.textContent="✦";
+
+});
+
+await new Promise(r=>setTimeout(r,800));
+
+visualCards.forEach((c,i)=>{
+
+if(i<chosen.length){
+
+c.classList.add("active");
+
+c.textContent=["☀","☾","✧"][i];
+
+}
+
+});
+
+burst(m.icon,d.paid?20:6);
+
+duck(true);
+
+const intro=d.paid
+?d.name+", hediyen için çok teşekkür ederim. "
+:d.name+". ";
+
+const sign=d.sign
+?d.sign+" burcu için. ":"";
+
+let index=0;
+
+function finishReading(){
+
+$("message").textContent=pick(m.text);
+
+$("cardName").textContent=m.title;
+
+say($("message").textContent,()=>{
+
+setTimeout(()=>{
+
+busy=false;
+
+duck(false);
+
+$("bar").style.width="0%";
+
+$("ball").textContent="✦";
+
+visualCards.forEach(c=>
+c.classList.remove("active")
+);
+
+document.body.classList.remove(
+"vip","galaxy","love"
+);
+
+next();
+
+},1800);
+
+});
+
+}
+
+function showCard(){
+
+if(index>=chosen.length){
+
+finishReading();
+
+return;
+
+}
+
+const c=chosen[index];
+
+$("cardName").textContent=
+"✦ "+c[0]+" ✦";
+
+$("message").textContent=
+c[1]+". "+pick(m.text);
+
+$("bar").style.width=
+((index+1)/chosen.length*100)+"%";
+
+$("reason").textContent=
+m.icon+" "+m.title+
+" • "+(index+1)+"/"+chosen.length;
+
+effect(false);
+
+say(
+(index===0?intro+sign:"")+
+(index+1)+". kartın "+c[0]+". "+
+c[1]+". "+pick(m.text),
+
+()=>{
+
+index++;
+
+setTimeout(showCard,700);
+
+}
+
+);
+
+}
+
+showCard();
+
+}
+
+// BOS KALDIGINDA OTOMATIK YORUM
+
+setInterval(()=>{
+
+if(!busy && !queue.length){
+
+add({
+
+name:"Genel Burç Yorumu",
+
+sign:pick(signs),
+
+type:"daily",
+
+reason:"Yıldızların mesajı",
+
+paid:false
+
+});
+
+}
+
+},30000);
+
+// TIKTOK BAGLANTISI
+
+if(typeof io==="function"){
+
+const s=io();
+
+s.on("status",v=>{
+
+$("status").textContent=v
+?"🟢 TikTok bağlantısı aktif"
+:"🟠 TikTok yayını bekleniyor";
+
+});
+
+s.on("disconnect",()=>{
+
+$("status").textContent=
+"Sunucu bağlantısı kesildi";
+
+});
+
+s.on("notice",d=>{
+
+notice("✨ "+d.name+", "+d.message);
+
+burst("✦",4);
+
+});
+
+s.on("likes",d=>{
+
+notice(
+"❤️ "+d.name+
+" • "+d.count+" beğeni"
+);
+
+particle("❤️");
+
+});
+
+s.on("reading",add);
+
+}
+
+</script>
+
+</body>
+</html>
