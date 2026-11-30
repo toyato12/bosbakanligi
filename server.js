@@ -2,151 +2,203 @@
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
-const {
-  TikTokLiveConnection
-} = require("tiktok-live-connector");
+const { TikTokLiveConnection } = require("tiktok-live-connector");
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-const username = "bosbakanligi";
-
 app.use(express.static("public"));
 
+const username = "bosbakanligi";
+const userSigns = new Map();
+const welcomed = new Map();
+
 let connection;
-let connecting = false;
 let connected = false;
+let connecting = false;
 let retryTimer;
 
-const userSigns = new Map();
-
 const signs = [
-  "koç", "boğa", "ikizler", "yengeç",
-  "aslan", "başak", "terazi", "akrep",
-  "yay", "oğlak", "kova", "balık"
+  "koç","boğa","ikizler","yengeç",
+  "aslan","başak","terazi","akrep",
+  "yay","oğlak","kova","balık"
 ];
+
+function getUser(data) {
+  return String(
+    data.uniqueId ||
+    data.user?.uniqueId ||
+    "Misafir"
+  );
+}
+
+function getName(data) {
+  return String(
+    data.nickname ||
+    data.user?.nickname ||
+    getUser(data)
+  ).slice(0,60);
+}
 
 function retry() {
   clearTimeout(retryTimer);
-  retryTimer = setTimeout(connectTikTok, 15000);
+  retryTimer = setTimeout(connectTikTok,15000);
 }
 
 async function connectTikTok() {
-  if (connecting || connected) return;
+  if(connecting || connected) return;
 
   connecting = true;
 
   try {
-    connection = new TikTokLiveConnection(username, {
-      processInitialData: false
+    connection = new TikTokLiveConnection(username,{
+      processInitialData:false
     });
 
-    connection.on("chat", data => {
-      const user = data.uniqueId ||
-        data.user?.uniqueId || "Misafir";
+    connection.on("member",data=>{
+      const user = getUser(data);
+      const now = Date.now();
 
-      const comment = String(data.comment || "")
+      if(now - (welcomed.get(user)||0) < 120000) return;
+
+      if(welcomed.size > 5000) welcomed.clear();
+
+      welcomed.set(user,now);
+
+      io.emit("welcome",{
+        user,
+        nickname:getName(data)
+      });
+    });
+
+    connection.on("follow",data=>{
+      io.emit("follow",{
+        user:getUser(data),
+        nickname:getName(data)
+      });
+    });
+
+    connection.on("chat",data=>{
+      const user = getUser(data);
+
+      const comment = String(data.comment||"")
         .toLocaleLowerCase("tr-TR");
 
-      const sign = signs.find(s =>
-        comment.split(/\s+/).includes(s)
-      );
+      const words = comment.split(/[^\p{L}]+/u);
 
-      if (sign) {
-        userSigns.set(user, sign);
+      const sign = signs.find(s=>words.includes(s));
 
-        io.emit("burc", {
+      if(sign){
+        if(userSigns.size > 5000) userSigns.clear();
+
+        userSigns.set(user,sign);
+
+        io.emit("burc",{
           user,
+          nickname:getName(data),
           sign
         });
       }
     });
 
-    connection.on("gift", data => {
-      if (data.giftType === 1 &&
-          !data.repeatEnd) return;
+    connection.on("gift",data=>{
+      const giftType = data.giftType ??
+        data.giftDetails?.giftType;
 
-      const user = data.uniqueId ||
-        data.user?.uniqueId || "Misafir";
+      if(giftType === 1 && !data.repeatEnd) return;
 
-      const nickname = data.nickname ||
-        data.user?.nickname || user;
+      const user = getUser(data);
 
-      const giftName = data.giftName || "Hediye";
-      const count = data.repeatCount || 1;
-      const diamonds = (data.diamondCount || 0) * count;
+      const giftName = String(
+        data.giftName ||
+        data.giftDetails?.giftName ||
+        "Hediye"
+      );
+
+      const count = Number(data.repeatCount)||1;
+
+      const diamonds = Number(
+        data.diamondCount ||
+        data.giftDetails?.diamondCount ||
+        0
+      ) * count;
 
       let type = "gunluk";
 
-      if (/heart|kalp/i.test(giftName)) {
+      if(/heart|kalp/i.test(giftName)){
         type = "ask";
       }
 
-      if (diamonds >= 20) {
+      if(diamonds >= 20){
         type = "detayli";
       }
 
-      io.emit("fal", {
+      io.emit("fal",{
         user,
-        nickname,
+        nickname:getName(data),
         giftName,
         count,
         diamonds,
         type,
-        sign: userSigns.get(user) || ""
+        sign:userSigns.get(user)||""
       });
     });
 
-    connection.on("disconnected", () => {
+    connection.on("disconnected",()=>{
       connected = false;
-      io.emit("status", "offline");
+      io.emit("status","offline");
       retry();
     });
 
-    connection.on("error", error => {
-      console.log("TikTok:", String(error));
+    connection.on("error",error=>{
+      console.log("TikTok:",String(error));
     });
 
     await connection.connect();
 
     connected = true;
+    clearTimeout(retryTimer);
 
     console.log("TikTok baglandi");
-    io.emit("status", "connected");
+    io.emit("status","connected");
 
-  } catch (error) {
+  }catch(error){
+
     connected = false;
 
-    console.log("Baglanti hatasi:", String(error));
+    console.log("Baglanti hatasi:",String(error));
 
-    io.emit("status", "offline");
+    io.emit("status","offline");
+
     retry();
 
-  } finally {
+  }finally{
+
     connecting = false;
+
   }
 }
 
-io.on("connection", socket => {
+io.on("connection",socket=>{
   socket.emit(
     "status",
-    connected ? "connected" : "offline"
+    connected?"connected":"offline"
   );
 });
 
-app.get("/health", (req, res) => {
+app.get("/health",(req,res)=>{
   res.json({
-    running: true,
+    running:true,
     connected
   });
 });
 
 server.listen(
-  process.env.PORT || 10000,
+  process.env.PORT||10000,
   "0.0.0.0",
-  () => {
-    console.log("Kader Odasi hazir");
+  ()=>{
+    console.log("Kaderin Fisiltisi hazir");
     connectTikTok();
   }
 );
