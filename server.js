@@ -2,7 +2,7 @@
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
-const { TikTokLiveConnection } = require("tiktok-live-connector");
+const lib = require("tiktok-live-connector");
 
 const app = express();
 const server = http.createServer(app);
@@ -10,195 +10,315 @@ const io = new Server(server);
 
 app.use(express.static("public"));
 
-const username = "bosbakanligi";
-const userSigns = new Map();
-const welcomed = new Map();
+const username = process.env.TIKTOK_USERNAME || "bosbakanligi";
 
-let connection;
-let connected = false;
+const signs = "koç boğa ikizler yengeç aslan başak terazi akrep yay oğlak kova balık".split(" ");
+
+const users = new Map();
+
+let online = false;
 let connecting = false;
-let retryTimer;
+let timer;
+let room;
 
-const signs = [
-  "koç","boğa","ikizler","yengeç",
-  "aslan","başak","terazi","akrep",
-  "yay","oğlak","kova","balık"
-];
+function person(d) {
+  const u = d.user || {};
 
-function getUser(data) {
-  return String(
-    data.uniqueId ||
-    data.user?.uniqueId ||
-    "Misafir"
+  const id = String(
+    d.userId ||
+    u.userId ||
+    d.uniqueId ||
+    u.uniqueId ||
+    ""
   );
+
+  if (!id) return null;
+
+  if (!users.has(id)) {
+    users.set(id, {
+      id,
+      name: String(
+        d.nickname ||
+        u.nickname ||
+        d.uniqueId ||
+        u.uniqueId ||
+        "Misafir"
+      ).slice(0, 60),
+      likes: 0,
+      sign: "",
+      follow: false,
+      share: false,
+      comment: false,
+      last: 0
+    });
+  }
+
+  return users.get(id);
 }
 
-function getName(data) {
-  return String(
-    data.nickname ||
-    data.user?.nickname ||
-    getUser(data)
-  ).slice(0,60);
+function reward(p, type, reason) {
+  io.emit("reading", {
+    name: p.name,
+    sign: p.sign,
+    type,
+    reason
+  });
+}
+
+function notice(p, message) {
+  io.emit("notice", {
+    name: p.name,
+    message
+  });
 }
 
 function retry() {
-  clearTimeout(retryTimer);
-  retryTimer = setTimeout(connectTikTok,15000);
+  clearTimeout(timer);
+  timer = setTimeout(connect, 15000);
 }
 
-async function connectTikTok() {
-  if(connecting || connected) return;
+async function connect() {
+
+  if (online || connecting) return;
 
   connecting = true;
 
   try {
-    connection = new TikTokLiveConnection(username,{
-      processInitialData:false
+
+    const C =
+      lib.TikTokLiveConnection ||
+      lib.WebcastPushConnection;
+
+    const c = new C(username, {
+      processInitialData: false
     });
 
-    connection.on("member",data=>{
-      const user = getUser(data);
-      const now = Date.now();
+    // YAYINA KATILANLAR
 
-      if(now - (welcomed.get(user)||0) < 120000) return;
+    c.on("member", d => {
 
-      if(welcomed.size > 5000) welcomed.clear();
+      const p = person(d);
 
-      welcomed.set(user,now);
+      if (p && Date.now() - p.last > 120000) {
 
-      io.emit("welcome",{
-        user,
-        nickname:getName(data)
-      });
-    });
+        p.last = Date.now();
 
-    connection.on("follow",data=>{
-      io.emit("follow",{
-        user:getUser(data),
-        nickname:getName(data)
-      });
-    });
+        notice(p, "aramıza hoş geldin!");
 
-    connection.on("chat",data=>{
-      const user = getUser(data);
-
-      const comment = String(data.comment||"")
-        .toLocaleLowerCase("tr-TR");
-
-      const words = comment.split(/[^\p{L}]+/u);
-
-      const sign = signs.find(s=>words.includes(s));
-
-      if(sign){
-        if(userSigns.size > 5000) userSigns.clear();
-
-        userSigns.set(user,sign);
-
-        io.emit("burc",{
-          user,
-          nickname:getName(data),
-          sign
-        });
       }
+
     });
 
-    connection.on("gift",data=>{
-      const giftType = data.giftType ??
-        data.giftDetails?.giftType;
+    // KISIYE OZEL BEGENILER
 
-      if(giftType === 1 && !data.repeatEnd) return;
+    c.on("like", d => {
 
-      const user = getUser(data);
+      const p = person(d);
+      const n = Number(d.likeCount);
 
-      const giftName = String(
-        data.giftName ||
-        data.giftDetails?.giftName ||
+      if (!p || !Number.isFinite(n) || n <= 0)
+        return;
+
+      const old = p.likes;
+
+      p.likes += n;
+
+      io.emit("likes", {
+        name: p.name,
+        count: p.likes
+      });
+
+      for (const [goal, type] of [
+        [100, "daily"],
+        [500, "love"],
+        [1000, "detail"]
+      ]) {
+
+        if (old < goal && p.likes >= goal) {
+
+          reward(
+            p,
+            type,
+            goal + " beğeni ödülü"
+          );
+
+        }
+
+      }
+
+    });
+
+    // TAKIP ODULU
+
+    c.on("follow", d => {
+
+      const p = person(d);
+
+      if (p && !p.follow) {
+
+        p.follow = true;
+
+        notice(
+          p,
+          "takibin için teşekkürler!"
+        );
+
+        reward(
+          p,
+          "luck",
+          "Takip hediyesi"
+        );
+
+      }
+
+    });
+
+    // PAYLASIM ODULU
+
+    c.on("share", d => {
+
+      const p = person(d);
+
+      if (p && !p.share) {
+
+        p.share = true;
+
+        reward(
+          p,
+          "luck",
+          "Paylaşım ödülü"
+        );
+
+      }
+
+    });
+
+    // BURC ALGILAMA
+
+    c.on("chat", d => {
+
+      const p = person(d);
+
+      if (!p) return;
+
+      const words = String(d.comment || "")
+        .toLocaleLowerCase("tr")
+        .split(/[^\p{L}]+/u);
+
+      const sign = signs.find(
+        s => words.includes(s)
+      );
+
+      if (sign) {
+
+        p.sign = sign;
+
+        if (!p.comment) {
+
+          p.comment = true;
+
+          reward(
+            p,
+            "daily",
+            "Burç yorumu"
+          );
+
+        }
+
+      }
+
+    });
+
+    // HEDIYE SISTEMI
+
+    c.on("gift", d => {
+
+      if (
+        Number(
+          d.giftType ??
+          d.giftDetails?.giftType
+        ) === 1 &&
+        !d.repeatEnd
+      ) return;
+
+      const p = person(d);
+
+      if (!p) return;
+
+      const gift = String(
+        d.giftName ||
+        d.giftDetails?.giftName ||
         "Hediye"
       );
 
-      const count = Number(data.repeatCount)||1;
-
-      const diamonds = Number(
-        data.diamondCount ||
-        data.giftDetails?.diamondCount ||
+      const value = Number(
+        d.diamondCount ||
+        d.giftDetails?.diamondCount ||
         0
-      ) * count;
+      ) * Number(d.repeatCount || 1);
 
-      let type = "gunluk";
+      reward(
+        p,
+        value >= 20
+          ? "detail"
+          : /heart|kalp/i.test(gift)
+          ? "love"
+          : "daily",
+        gift
+      );
 
-      if(/heart|kalp/i.test(giftName)){
-        type = "ask";
-      }
-
-      if(diamonds >= 20){
-        type = "detayli";
-      }
-
-      io.emit("fal",{
-        user,
-        nickname:getName(data),
-        giftName,
-        count,
-        diamonds,
-        type,
-        sign:userSigns.get(user)||""
-      });
     });
 
-    connection.on("disconnected",()=>{
-      connected = false;
-      io.emit("status","offline");
+    c.on("disconnected", () => {
+
+      online = false;
+
+      io.emit("status", false);
+
       retry();
+
     });
 
-    connection.on("error",error=>{
-      console.log("TikTok:",String(error));
+    c.on("error", e => {
+      console.log(String(e));
     });
 
-    await connection.connect();
+    const state = await c.connect();
 
-    connected = true;
-    clearTimeout(retryTimer);
+    const next = state?.roomId;
 
-    console.log("TikTok baglandi");
-    io.emit("status","connected");
+    if (next && room && next !== room) {
+      users.clear();
+    }
 
-  }catch(error){
+    if (next) room = next;
 
-    connected = false;
+    online = true;
 
-    console.log("Baglanti hatasi:",String(error));
+    io.emit("status", true);
 
-    io.emit("status","offline");
+  } catch (e) {
+
+    console.log(String(e));
+
+    online = false;
 
     retry();
 
-  }finally{
+  } finally {
 
     connecting = false;
 
   }
+
 }
 
-io.on("connection",socket=>{
-  socket.emit(
-    "status",
-    connected?"connected":"offline"
-  );
-});
-
-app.get("/health",(req,res)=>{
-  res.json({
-    running:true,
-    connected
-  });
+io.on("connection", s => {
+  s.emit("status", online);
 });
 
 server.listen(
-  process.env.PORT||10000,
+  process.env.PORT || 10000,
   "0.0.0.0",
-  ()=>{
-    console.log("Kaderin Fisiltisi hazir");
-    connectTikTok();
-  }
+  connect
 );
