@@ -35,47 +35,59 @@ let lastGift = null;
 let roomId = null;
 
 function person(d) {
+
   const u = d.user || {};
 
   const id = String(
     d.userId || u.userId ||
-    d.uniqueId || u.uniqueId || ""
+    u.id || d.uniqueId ||
+    u.uniqueId || d.secUid ||
+    u.secUid || ""
   );
 
   if (!id) return null;
 
   if (!users.has(id)) {
-    users.set(id, {
+
+    users.set(id,{
       id,
       name: String(
         d.nickname || u.nickname ||
         d.uniqueId || u.uniqueId ||
         "Misafir"
       ).slice(0,60),
-      likes: 0,
-      sign: "",
-      follow: false,
-      share: false,
-      comment: false,
-      welcome: 0
+
+      likes:0,
+      sign:"",
+      follow:false,
+      share:false,
+      commentTime:0,
+      welcome:0
     });
+
   }
 
   return users.get(id);
+
 }
 
-function notice(p,message) {
+function notice(p,message){
+
   io.emit("notice",{
     name:p.name,
     message
   });
+
 }
 
-function voice(text,priority=1) {
+function voice(text,priority=1){
+
   io.emit("voice",{text,priority});
+
 }
 
-function reward(p,type,reason,paid=false) {
+function reward(p,type,reason,paid=false){
+
   io.emit("reading",{
     name:p.name,
     sign:p.sign,
@@ -83,78 +95,140 @@ function reward(p,type,reason,paid=false) {
     reason,
     paid
   });
+
 }
 
-function retry() {
+function retry(){
+
   clearTimeout(retryTimer);
-  retryTimer = setTimeout(connect,15000);
+
+  retryTimer=setTimeout(connect,15000);
+
 }
 
-async function connect() {
-  if (online || connecting) return;
+async function connect(){
 
-  connecting = true;
+  if(online || connecting)return;
 
-  try {
+  connecting=true;
+
+  try{
+
     const C =
       lib.TikTokLiveConnection ||
       lib.WebcastPushConnection;
 
-    const c = new C(username,{
+    const c=new C(username,{
       processInitialData:false
     });
 
-    connection = c;
+    connection=c;
+
+    // YAYINA KATILMA
 
     c.on("member",d=>{
-      const p = person(d);
 
-      if (!p) return;
+      const p=person(d);
 
-      if (Date.now()-p.welcome > 120000) {
-        p.welcome = Date.now();
+      if(!p)return;
+
+      if(Date.now()-p.welcome>120000){
+
+        p.welcome=Date.now();
+
         notice(p,"aramıza hoş geldin!");
+
       }
+
     });
 
-    c.on("like",d=>{
-      const p = person(d);
-      const n = Number(d.likeCount);
+    // KISISEL BEGENI SAYACI
 
-      if (!p || !Number.isFinite(n) || n<=0)
+    c.on("like",d=>{
+
+      const p=person(d);
+
+      const raw=
+        d.likeCount ??
+        d.count ??
+        d.like?.count ??
+        d.data?.likeCount;
+
+      const n=Number(raw);
+
+      if(!p || !Number.isFinite(n) || n<=0){
+
+        console.log(
+          "LIKE_FORMAT:",
+          JSON.stringify({
+            likeCount:d.likeCount,
+            count:d.count,
+            totalLikeCount:d.totalLikeCount,
+            hasUser:!!d.user
+          })
+        );
+
         return;
 
-      const old = p.likes;
-      p.likes += n;
+      }
+
+      const old=p.likes;
+
+      p.likes+=n;
+
+      console.log(
+        "LIKE:",
+        p.name,
+        "+"+n,
+        "TOPLAM:",
+        p.likes
+      );
 
       io.emit("likes",{
         name:p.name,
         count:p.likes
       });
 
-      for (const [goal,type] of [
+      for(const [goal,type] of [
+
         [100,"daily"],
         [500,"love"],
         [1000,"triple"]
-      ]) {
-        if (old<goal && p.likes>=goal) {
-          reward(p,type,goal+" beğeni ödülü");
+
+      ]){
+
+        if(old<goal && p.likes>=goal){
+
+          reward(
+            p,type,
+            goal+" beğeni ödülü"
+          );
+
+          notice(
+            p,goal+" beğeni hedefini tamamladın!"
+          );
 
           voice(
             p.name+", "+goal+
             " beğenin için teşekkür ederiz.",
             1
           );
+
         }
+
       }
+
     });
 
+    // TAKIP
+
     c.on("follow",d=>{
-      const p = person(d);
 
-      if (!p || p.follow) return;
+      const p=person(d);
 
-      p.follow = true;
+      if(!p || p.follow)return;
+
+      p.follow=true;
 
       notice(p,"takibin için teşekkürler!");
 
@@ -165,14 +239,18 @@ async function connect() {
       );
 
       reward(p,"luck","Takip ödülü");
+
     });
 
+    // PAYLASIM
+
     c.on("share",d=>{
-      const p = person(d);
 
-      if (!p || p.share) return;
+      const p=person(d);
 
-      p.share = true;
+      if(!p || p.share)return;
+
+      p.share=true;
 
       notice(p,"paylaşımın için teşekkürler!");
 
@@ -183,94 +261,155 @@ async function connect() {
       );
 
       reward(p,"wish","Paylaşım ödülü");
+
     });
+
+    // BURC YORUMLARI
 
     c.on("chat",d=>{
-      const p = person(d);
 
-      if (!p) return;
+      const p=person(d);
 
-      const words = String(d.comment||"")
-        .toLocaleLowerCase("tr")
-        .split(/[^\p{L}]+/u);
+      if(!p)return;
 
-      const sign = signs.find(
-        s=>words.includes(s)
+      const comment=String(
+        d.comment || d.content || ""
       );
 
-      if (sign && !p.comment) {
-        p.sign = sign;
-        p.comment = true;
+      const normalize=t=>
+        t.toLocaleLowerCase("tr")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g,"")
+        .replace(/ı/g,"i");
 
-        reward(p,"daily","Ücretsiz burç yorumu");
-      }
+      const words=normalize(comment)
+        .split(/[^a-z]+/);
+
+      const sign=signs.find(
+        s=>words.includes(normalize(s))
+      );
+
+      if(!sign)return;
+
+      p.sign=sign;
+
+      // Ayni kisi 60 saniyede bir
+      // yeni burc karti isteyebilir.
+
+      if(Date.now()-p.commentTime<60000)
+        return;
+
+      p.commentTime=Date.now();
+
+      console.log(
+        "BURC:",
+        p.name,
+        sign
+      );
+
+      notice(
+        p,sign+" burcu kartın sıraya alındı!"
+      );
+
+      reward(
+        p,"zodiac",
+        sign+" burcu yorumu"
+      );
+
     });
 
+    // HEDIYELER
+
     c.on("gift",d=>{
-      if (
+
+      if(
         Number(
           d.giftType ??
           d.giftDetails?.giftType
         )===1 && !d.repeatEnd
-      ) return;
+      )return;
 
-      const p = person(d);
+      const p=person(d);
 
-      if (!p) return;
+      if(!p)return;
 
-      const gift = String(
+      const gift=String(
         d.giftName ||
         d.giftDetails?.giftName ||
         "Hediye"
       );
 
-      const g = gift.toLowerCase();
-      const count = Number(d.repeatCount)||1;
+      const g=gift.toLowerCase();
 
-      let type = "special";
-      let icon = "🎁";
-      let label = gift;
+      const count=Number(d.repeatCount)||1;
 
-      if (/lion|aslan/.test(g)) {
+      let type="special";
+      let icon="🎁";
+      let label=gift;
+
+      if(/lion|aslan/.test(g)){
+
         type="vip";
         icon="🦁";
         label="Aslan";
-      } else if (/galaxy|galaksi/.test(g)) {
+
+      }else if(/galaxy|galaksi/.test(g)){
+
         type="galaxy";
         icon="🌌";
         label="Galaksi";
-      } else if (/donut|doughnut/.test(g)) {
+
+      }else if(/donut|doughnut/.test(g)){
+
         type="triple";
         icon="🍩";
         label="Donut";
-      } else if (/coffee|kahve/.test(g)) {
+
+      }else if(/coffee|kahve/.test(g)){
+
         type="career";
         icon="☕";
         label="Kahve";
-      } else if (/butterfly|kelebek/.test(g)) {
+
+      }else if(/butterfly|kelebek/.test(g)){
+
         type="change";
         icon="🦋";
         label="Kelebek";
-      } else if (/tulip|lale/.test(g)) {
+
+      }else if(/tulip|lale/.test(g)){
+
         type="wish";
         icon="🌷";
         label="Lale";
-      } else if (/heart|kalp/.test(g)) {
+
+      }else if(/heart|kalp/.test(g)){
+
         type="love";
         icon="❤️";
         label="Kalp";
-      } else if (/rose|gül/.test(g)) {
+
+      }else if(/rose|gül/.test(g)){
+
         type="daily";
         icon="🌹";
         label="Gül";
+
       }
 
-      lastGift = {
+      lastGift={
         name:p.name,
         gift:label,
         icon,
         count
       };
+
+      console.log(
+        "GIFT:",
+        p.name,
+        label,
+        count
+      );
 
       io.emit("giftInfo",lastGift);
 
@@ -279,7 +418,8 @@ async function connect() {
       );
 
       voice(
-        p.name+", "+count+" adet "+label+
+        p.name+", "+count+
+        " adet "+label+
         " hediyen için çok teşekkür ederiz.",
         3
       );
@@ -289,41 +429,56 @@ async function connect() {
         icon+" "+label+" × "+count,
         true
       );
+
     });
 
     c.on("disconnected",()=>{
-      if (connection!==c) return;
+
+      if(connection!==c)return;
 
       online=false;
+
       io.emit("status",false);
+
       retry();
+
     });
 
     c.on("error",e=>{
+
       console.log(String(e));
+
     });
 
-    const state = await c.connect();
+    const state=await c.connect();
 
-    if (
+    if(
       state?.roomId &&
       roomId &&
       state.roomId!==roomId
-    ) {
+    ){
+
       users.clear();
+
       lastGift=null;
+
       io.emit("giftInfo",null);
+
     }
 
-    roomId = state?.roomId || roomId;
+    roomId=state?.roomId || roomId;
 
     online=true;
 
     io.emit("status",true);
 
-    console.log("TikTok bağlantısı aktif");
+    console.log(
+      "TikTok bağlantısı aktif:",
+      username
+    );
 
-  } catch(e) {
+  }catch(e){
+
     online=false;
 
     io.emit("status",false);
@@ -332,14 +487,20 @@ async function connect() {
 
     retry();
 
-  } finally {
+  }finally{
+
     connecting=false;
+
   }
+
 }
 
 io.on("connection",s=>{
+
   s.emit("status",online);
+
   s.emit("giftInfo",lastGift);
+
 });
 
 server.listen(
