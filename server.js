@@ -16,25 +16,25 @@ app.use(express.static("public", {
   }
 }));
 
-const username =
+const USERNAME =
   process.env.TIKTOK_USERNAME || "bosbakanligi";
 
-const ROUND = 180000;
 const MAX_HP = 10000;
+const ROUND_TIME = 180000;
 
 const users = new Map();
 
 let teams = freshTeams();
+let wins = { red: 0, blue: 0 };
 let round = 1;
-let endTime = Date.now() + ROUND;
+let endTime = Date.now() + ROUND_TIME;
+let finishing = false;
 let online = false;
 let connecting = false;
 let connection;
 let retryTimer;
-let finishing = false;
 let dirty = true;
-
-let wins = { red: 0, blue: 0 };
+let countdownSpoken = false;
 
 function freshTeams() {
   return {
@@ -80,17 +80,26 @@ function person(d) {
         u.nickname ||
         d.uniqueId ||
         u.uniqueId ||
-        "İzleyici"
-      ).slice(0, 50),
+        "Savaşçı"
+      ).slice(0,40),
+
       team: null,
       score: 0,
-      pending: 0,
+      pending: [],
       followed: false,
       shared: false
     });
   }
 
   return users.get(id);
+}
+
+function notice(text) {
+  io.emit("notice", text);
+}
+
+function voice(text, priority = 1) {
+  io.emit("voice", { text, priority });
 }
 
 function state() {
@@ -117,7 +126,7 @@ function state() {
     top: players
       .filter(p => p.score > 0)
       .sort((a,b) => b.score-a.score)
-      .slice(0,3)
+      .slice(0,5)
       .map(p => ({
         name: p.name,
         team: p.team,
@@ -126,49 +135,72 @@ function state() {
   };
 }
 
-function notice(text) {
-  io.emit("notice", text);
-}
-
-function voice(text) {
-  io.emit("voice", text);
-}
-
-function attack(p, damage, type, icon, gift) {
+function attack(
+  p, damage, type,
+  icon, gift = ""
+) {
   damage = Math.floor(Number(damage));
 
-  if (!Number.isFinite(damage) || damage <= 0)
-    return;
+  if (!Number.isFinite(damage) ||
+      damage <= 0) return;
 
   if (!p.team || finishing) {
-    p.pending += damage;
+
+    const last = p.pending.at(-1);
+
+    if (last && type === "like" &&
+        last.type === "like") {
+      last.damage += damage;
+    } else {
+      p.pending.push({
+        damage,type,icon,gift
+      });
+    }
+
     return;
   }
 
   const enemy =
     p.team === "red" ? "blue" : "red";
 
-  teams[p.team].score += damage;
-
-  teams[enemy].hp = Math.max(
-    0, teams[enemy].hp - damage
+  const applied = Math.min(
+    damage, teams[enemy].hp
   );
 
-  p.score += damage;
+  teams[p.team].score += applied;
+
+  teams[enemy].hp -= applied;
+
+  p.score += applied;
 
   dirty = true;
 
   io.emit("attack", {
     name: p.name,
     team: p.team,
-    damage,
+    damage: applied,
     type,
     icon,
-    gift: gift || ""
+    gift
   });
 
   if (teams[enemy].hp <= 0) {
     finishRound(p.team);
+  }
+}
+
+function flushPending(p) {
+  while (
+    p.team &&
+    !finishing &&
+    p.pending.length
+  ) {
+    const a = p.pending.shift();
+
+    attack(
+      p,a.damage,a.type,
+      a.icon,a.gift
+    );
   }
 }
 
@@ -178,10 +210,13 @@ function finishRound(winner) {
   finishing = true;
 
   if (!winner) {
+
     if (teams.red.score > teams.blue.score)
       winner = "red";
 
-    else if (teams.blue.score > teams.red.score)
+    else if (
+      teams.blue.score > teams.red.score
+    )
       winner = "blue";
 
     else winner = "draw";
@@ -197,17 +232,30 @@ function finishRound(winner) {
     teams
   });
 
-  if (winner !== "draw") {
+  if (winner === "draw") {
+
+    if (teams.red.score > 0) {
+      voice(
+        "Mücadele beraberlikle sonuçlandı!",
+        3
+      );
+    }
+
+  } else {
+
     voice(
-      "Tebrikler! " +
+      "Ve zafer! " +
       teamName(winner) +
-      " takım bu turun galibi!"
+      " takım bu turun şampiyonu!",
+      3
     );
+
   }
 
   dirty = true;
 
   setTimeout(() => {
+
     teams = freshTeams();
 
     for (const p of users.values()) {
@@ -215,44 +263,65 @@ function finishRound(winner) {
     }
 
     round++;
-    endTime = Date.now() + ROUND;
+
+    endTime = Date.now() + ROUND_TIME;
+
     finishing = false;
+    countdownSpoken = false;
     dirty = true;
 
-    notice("Yeni mücadele başladı!");
+    notice(
+      "Yeni tur başladı! Takımını seç!"
+    );
 
     for (const p of users.values()) {
       if (finishing) break;
-
-      if (p.team && p.pending > 0) {
-        const pending = p.pending;
-        p.pending = 0;
-
-        attack(
-          p, pending,
-          "sword", "⚔️"
-        );
-      }
+      flushPending(p);
     }
-  }, 6500);
+
+  },6500);
 }
 
 setInterval(() => {
-  if (!finishing && Date.now() >= endTime) {
+
+  const remaining =
+    endTime - Date.now();
+
+  if (!finishing &&
+      remaining <= 10000 &&
+      remaining > 0 &&
+      !countdownSpoken) {
+
+    countdownSpoken = true;
+
+    if (
+      teams.red.score +
+      teams.blue.score > 0
+    ) {
+      voice(
+        "Dikkat savaşçılar! Son on saniye!",
+        2
+      );
+    }
+  }
+
+  if (!finishing && remaining <= 0) {
     finishRound();
   }
 
   if (dirty) {
-    io.emit("state", state());
+    io.emit("state",state());
     dirty = false;
   }
-}, 250);
+
+},250);
 
 setInterval(() => {
-  io.emit("state", state());
-}, 3000);
+  io.emit("state",state());
+},3000);
 
 function giftInfo(d) {
+
   const name = String(
     d.giftName ||
     d.giftDetails?.giftName ||
@@ -263,51 +332,58 @@ function giftInfo(d) {
 
   if (/lion|aslan/.test(g))
     return {
-      name, damage: 8000,
-      type: "dragon", icon: "🐉"
+      name,damage:8000,
+      type:"dragon",icon:"🐉",
+      speech:"Ejderhanın gücü serbest kaldı!"
     };
 
   if (/galaxy|galaksi/.test(g))
     return {
-      name, damage: 4000,
-      type: "meteor", icon: "☄️"
+      name,damage:4000,
+      type:"meteor",icon:"☄️",
+      speech:"Dikkat! Dev meteor saldırısı!"
     };
 
   if (/donut|doughnut/.test(g))
     return {
-      name, damage: 1000,
-      type: "fire", icon: "🔥"
+      name,damage:1000,
+      type:"fire",icon:"🔥",
+      speech:"Dev ateş topu saldırısı!"
     };
 
   if (/tulip|lale/.test(g))
     return {
-      name, damage: 500,
-      type: "lightning", icon: "⚡"
+      name,damage:500,
+      type:"lightning",icon:"⚡",
+      speech:"Yıldırım saldırısı!"
     };
 
   if (/heart|kalp/.test(g))
     return {
-      name, damage: 250,
-      type: "power", icon: "💥"
+      name,damage:250,
+      type:"power",icon:"💥",
+      speech:"Güçlü darbe!"
     };
 
   if (/rose|gul/.test(g))
     return {
-      name, damage: 100,
-      type: "sword", icon: "⚔️"
+      name,damage:100,
+      type:"sword",icon:"⚔️",
+      speech:"Kılıç saldırısı!"
     };
 
   return {
     name,
-    damage: Math.max(
+    damage:Math.max(
       100,
       (Number(
         d.diamondCount ??
         d.giftDetails?.diamondCount
-      ) || 1) * 25
+      ) || 1)*25
     ),
-    type: "power",
-    icon: "💥"
+    type:"power",
+    icon:"💥",
+    speech:"Özel saldırı!"
   };
 }
 
@@ -317,22 +393,25 @@ function retry() {
 }
 
 async function connect() {
+
   if (online || connecting) return;
 
   connecting = true;
 
   try {
+
     const C =
       lib.TikTokLiveConnection ||
       lib.WebcastPushConnection;
 
-    const c = new C(username, {
-      processInitialData: false
+    const c = new C(USERNAME,{
+      processInitialData:false
     });
 
     connection = c;
 
-    c.on("chat", d => {
+    c.on("chat",d => {
+
       if (connection !== c) return;
 
       const p = person(d);
@@ -344,11 +423,13 @@ async function connect() {
 
       let team = null;
 
-      if (["kirmizi","red","🔴","1"].includes(t))
-        team = "red";
+      if (
+        ["kirmizi","red","1","🔴"].includes(t)
+      ) team = "red";
 
-      if (["mavi","blue","🔵","2"].includes(t))
-        team = "blue";
+      if (
+        ["mavi","blue","2","🔵"].includes(t)
+      ) team = "blue";
 
       if (!team || p.team === team) return;
 
@@ -361,25 +442,30 @@ async function connect() {
       }
 
       p.team = team;
+
       dirty = true;
 
       notice(
-        p.name + " " +
+        p.name + ", " +
         teamName(team) +
-        " takıma katıldı!"
+        " takımına katıldı!"
       );
 
-      if (p.pending > 0) {
-        const n = p.pending;
-        p.pending = 0;
+      voice(
+        p.name + "! " +
+        teamName(team) +
+        " takımın saflarına hoş geldin!",
+        1
+      );
 
-        attack(p,n,"sword","⚔️");
-      }
+      flushPending(p);
 
       console.log("JOIN",p.name,team);
+
     });
 
-    c.on("like", d => {
+    c.on("like",d => {
+
       if (connection !== c) return;
 
       const p = person(d);
@@ -391,21 +477,27 @@ async function connect() {
         d.data?.likeCount
       );
 
-      if (!p || !Number.isFinite(n) || n <= 0) {
+      if (!p ||
+          !Number.isFinite(n) ||
+          n <= 0) {
+
         console.log("LIKE_FORMAT",{
-          likeCount: d.likeCount,
-          count: d.count,
-          totalLikeCount: d.totalLikeCount
+          likeCount:d.likeCount,
+          count:d.count,
+          totalLikeCount:d.totalLikeCount
         });
+
         return;
       }
 
       attack(p,n,"like","❤️");
 
       console.log("LIKE",p.name,n);
+
     });
 
-    c.on("follow", d => {
+    c.on("follow",d => {
+
       if (connection !== c) return;
 
       const p = person(d);
@@ -416,15 +508,19 @@ async function connect() {
 
       attack(p,50,"power","⭐");
 
-      notice(p.name + " takip etti! +50 güç");
+      notice(p.name+" takip etti!");
 
       voice(
+        "Yeni bir savaşçı! " +
         p.name +
-        ", takibin için teşekkür ederiz."
+        ", takibin için teşekkürler!",
+        2
       );
+
     });
 
-    c.on("share", d => {
+    c.on("share",d => {
+
       if (connection !== c) return;
 
       const p = person(d);
@@ -435,10 +531,18 @@ async function connect() {
 
       attack(p,100,"power","⚡");
 
-      notice(p.name + " yayını paylaştı!");
+      notice(p.name+" yayını paylaştı!");
+
+      voice(
+        p.name +
+        ", desteğin için teşekkürler!",
+        1
+      );
+
     });
 
-    c.on("gift", d => {
+    c.on("gift",d => {
+
       if (connection !== c) return;
 
       if (
@@ -449,48 +553,64 @@ async function connect() {
       ) return;
 
       const p = person(d);
+
       if (!p) return;
 
       const g = giftInfo(d);
 
       const count = Math.max(
-        1, Number(d.repeatCount) || 1
+        1,Number(d.repeatCount)||1
       );
 
       const damage = g.damage * count;
+
+      notice(
+        p.name+" • "+g.name+
+        " × "+count
+      );
+
+      if (p.team) {
+
+        voice(
+          p.name+"! "+g.speech+
+          " "+teamName(p.team)+
+          " takımına destek!",
+          3
+        );
+
+      } else {
+
+        voice(
+          p.name+
+          ", hediyen için teşekkürler! "+
+          "Takımını seçmek için bir veya iki yaz!",
+          3
+        );
+
+      }
 
       attack(
         p,damage,g.type,g.icon,g.name
       );
 
-      notice(
-        p.name + " " +
-        g.name + " gönderdi!"
-      );
-
-      voice(
-        p.name +
-        ", hediyen için teşekkür ederiz. " +
-        (p.team
-          ? teamName(p.team) +
-            " takımına destek oldun."
-          : "Takımını seçmek için kırmızı veya mavi yaz.")
-      );
-
       console.log(
         "GIFT",p.name,g.name,damage
       );
+
     });
 
-    c.on("disconnected", () => {
+    c.on("disconnected",() => {
+
       if (connection !== c) return;
 
       online = false;
       dirty = true;
+
       retry();
+
     });
 
-    c.on("error", e => {
+    c.on("error",e => {
       console.log(String(e));
     });
 
@@ -499,19 +619,25 @@ async function connect() {
     online = true;
     dirty = true;
 
-    console.log("TikTok aktif:",username);
+    console.log("TikTok aktif:",USERNAME);
 
   } catch(e) {
+
     online = false;
     dirty = true;
+
     console.log(String(e));
+
     retry();
+
   } finally {
+
     connecting = false;
+
   }
 }
 
-io.on("connection", socket => {
+io.on("connection",socket => {
   socket.emit("state",state());
 });
 
