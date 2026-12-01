@@ -1,1908 +1,292 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport"
-content="width=device-width,initial-scale=1">
-
-<title>GECE 00:00 V2</title>
-
-<script src="/socket.io/socket.io.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kaderin Fısıltısı</title>
 
 <style>
-
-*{box-sizing:border-box}
-
-html,body{
-margin:0;
-width:100%;
-height:100%;
-overflow:hidden;
-background:#050307;
-color:white;
-font-family:Arial,sans-serif;
-}
-
-#screen{
-position:fixed;
-width:1600px;
-height:900px;
-left:50%;
-top:50%;
-transform-origin:center;
-overflow:hidden;
-background:
-radial-gradient(ellipse at 15% 40%,#85123b55,transparent 65%),
-radial-gradient(ellipse at 85% 40%,#64259c55,transparent 65%),
-#0b0710;
-}
-
-#ambient{
-position:absolute;
-inset:0;
-pointer-events:none;
-}
-
-#stage{
-position:relative;
-height:100%;
-padding:28px 35px;
-display:grid;
-grid-template-rows:90px 120px minmax(0,1fr) 55px 150px 30px;
-gap:12px;
-}
-
-header{
-display:flex;
-justify-content:space-between;
-align-items:center;
-border-bottom:1px solid #d84d8555;
-}
-
-h1{
-margin:0;
-font-size:48px;
-font-weight:900;
-letter-spacing:8px;
-text-shadow:0 0 25px #ff3984;
-}
-
-.subtitle{
-font-size:17px;
-letter-spacing:5px;
-color:#e9a2c0;
-margin-top:7px;
-}
-
-.stats{
-display:flex;
-gap:22px;
-font-size:20px;
-margin-top:12px;
-color:#eac9dc;
-}
-
-#live{
-color:#ff87b2;
-font-size:18px;
-letter-spacing:2px;
-}
-
-.question{
-position:relative;
-display:flex;
-flex-direction:column;
-justify-content:center;
-align-items:center;
-border:1px solid #ff559077;
-border-radius:18px;
-background:linear-gradient(110deg,#391025,#271333);
-text-align:center;
-overflow:hidden;
-}
-
-.questionLabel{
-font-size:16px;
-letter-spacing:5px;
-color:#ff8ab5;
-margin-bottom:10px;
-}
-
-#questionText{
-font-size:38px;
-font-weight:800;
-max-width:90%;
-}
-
-#questionClock{
-position:absolute;
-top:15px;
-right:18px;
-color:#ffb6d1;
-}
-
-#progress{
-position:absolute;
-bottom:0;
-left:0;
-height:4px;
-background:linear-gradient(90deg,#ff3984,#ab4dff);
-}
-
-main{
-display:grid;
-grid-template-columns:320px minmax(0,1fr) 340px;
-gap:14px;
-min-height:0;
-}
-
-.panel{
-min-height:0;
-padding:18px;
-border:1px solid #d9508b55;
-border-radius:18px;
-background:#1c1125cc;
-overflow:hidden;
-}
-
-.panel h2{
-font-size:19px;
-letter-spacing:2px;
-margin:0 0 15px;
-color:#ff94bb;
-}
-
-#chatList{
-display:flex;
-flex-direction:column;
-gap:8px;
-}
-
-.message{
-padding:10px;
-border-left:2px solid #f45d9e;
-background:#ffffff09;
-border-radius:6px;
-}
-
-.message b{
-display:block;
-font-size:16px;
-color:#ff9bc5;
-margin-bottom:5px;
-overflow-wrap:anywhere;
-}
-
-.message span{
-font-size:18px;
-overflow-wrap:anywhere;
-}
-
-.matchArea{
-position:relative;
-display:flex;
-align-items:center;
-justify-content:center;
-border:1px solid #ff6ba777;
-border-radius:18px;
-background:
-radial-gradient(ellipse,#701b4666,transparent 75%),
-#180d20;
-overflow:hidden;
-}
-
-.matchTitle{
-position:absolute;
-top:18px;
-font-size:18px;
-letter-spacing:4px;
-color:#ff99be;
-}
-
-#matchContent{
-width:100%;
-text-align:center;
-}
-
-.pair{
-display:flex;
-align-items:center;
-justify-content:center;
-gap:20px;
-}
-
-.person{
-width:230px;
-min-width:0;
-}
-
-.avatar{
-width:115px;
-height:115px;
-margin:0 auto 12px;
-border-radius:50%;
-display:flex;
-align-items:center;
-justify-content:center;
-font-size:58px;
-border:2px solid #ff78ae;
-background:linear-gradient(145deg,#76194e,#251030);
-box-shadow:0 0 30px #ff3c7655;
-}
-
-.personName{
-font-size:24px;
-font-weight:bold;
-overflow-wrap:anywhere;
-}
-
-.bigHeart{
-font-size:78px;
-animation:beat 1.8s infinite;
-filter:drop-shadow(0 0 20px #ff3d84);
-}
-
-#compatibility{
-font-size:26px;
-font-weight:bold;
-color:#ff9bc2;
-margin-top:20px;
-}
-
-#matchCaption{
-font-size:14px;
-color:#bfa8be;
-margin-top:8px;
-}
-
-#matchClock{
-position:absolute;
-bottom:15px;
-color:#e8b3cc;
-font-size:18px;
-}
-
-.vipPanel{
-border-color:#d9b16b88;
-background:
-radial-gradient(ellipse at top,#6c4a2933,transparent),
-#1a1221;
+* {
+  box-sizing: border-box;
 }
 
-.vipPanel h2{
-color:#ffe0a0;
+body {
+  margin: 0;
+  background: #170e1c;
+  color: #f1d8ac;
+  font-family: Georgia, serif;
 }
 
-#leader{
-text-align:center;
-padding:12px;
-border:1px solid #eac77b88;
-border-radius:12px;
-background:linear-gradient(145deg,#5c402a66,#201323);
+main {
+  max-width: 1200px;
+  margin: auto;
+  padding: 16px;
 }
 
-.crown{
-font-size:45px;
-animation:float 2s infinite alternate;
+h1 {
+  text-align: center;
+  font-weight: normal;
+  letter-spacing: 3px;
 }
 
-#leaderName{
-font-size:24px;
-font-weight:bold;
-color:#ffe3a4;
-overflow-wrap:anywhere;
-margin-top:5px;
+section {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 14px;
 }
 
-#leaderValue{
-font-size:16px;
-color:#eacb91;
-margin-top:6px;
+.portrait {
+  aspect-ratio: 4/3;
+  background: radial-gradient(ellipse,#553244,#1a101e);
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
 }
 
-#supporters{
-margin-top:10px;
-display:flex;
-flex-direction:column;
-gap:7px;
+.portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  position: absolute;
+  animation: drift 12s infinite alternate ease-in-out;
 }
 
-.supporter{
-display:flex;
-align-items:center;
-justify-content:space-between;
-gap:10px;
-padding:10px;
-background:#ffffff08;
-border-radius:7px;
-font-size:16px;
+@keyframes drift {
+  to {
+    transform: scale(1.04);
+  }
 }
 
-.supporter span:first-child{
-min-width:0;
-overflow:hidden;
-text-overflow:ellipsis;
-white-space:nowrap;
+aside, footer {
+  background: #2b1b30;
+  border: 1px solid #74543d;
+  border-radius: 16px;
+  padding: 16px;
 }
 
-.supporter strong{
-color:#ffe2a2;
-white-space:nowrap;
+footer {
+  margin-top: 14px;
+  text-align: center;
 }
 
-#lastGift{
-margin-top:12px;
-font-size:15px;
-line-height:1.4;
-color:#efb9d0;
-overflow-wrap:anywhere;
+button, label {
+  display: inline-block;
+  background: #d6b37b;
+  color: #211322;
+  border: 0;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 4px;
+  font: inherit;
 }
 
-#notice{
-display:flex;
-align-items:center;
-justify-content:center;
-text-align:center;
-font-size:24px;
-font-weight:bold;
-padding:8px;
-border:1px solid #f05c9c66;
-border-radius:10px;
-background:linear-gradient(90deg,#351129,#4c1b3e,#351129);
-color:#ffb8d5;
-overflow-wrap:anywhere;
+small {
+  display: block;
+  text-align: center;
+  margin: 8px;
 }
 
-.gifts{
-display:grid;
-grid-template-columns:repeat(5,1fr);
-grid-template-rows:1fr 1fr;
-gap:8px;
+#flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  font-size: clamp(24px,6vw,80px);
+  text-shadow: 0 0 20px gold;
+  background: #29132b99;
 }
 
-.gift{
-display:flex;
-align-items:center;
-justify-content:center;
-gap:12px;
-border:1px solid #e2609a44;
-border-radius:10px;
-background:#25152dcc;
+#flash[hidden] {
+  display: none;
 }
 
-.giftIcon{
-font-size:37px;
+@media(max-width:600px) and (orientation:portrait) {
+  section {
+    grid-template-columns: 1fr;
+  }
 }
-
-.gift b{
-display:block;
-font-size:18px;
-}
-
-.gift small{
-display:block;
-font-size:14px;
-color:#d9a8c1;
-margin-top:4px;
-}
-
-.premium{
-border-color:#eac77b88;
-background:linear-gradient(145deg,#51352566,#25152d);
-}
-
-.premium b{
-color:#ffe0a0;
-}
-
-footer{
-display:flex;
-justify-content:space-between;
-align-items:center;
-font-size:15px;
-color:#bfa5b8;
-}
-
-#giftOverlay{
-position:absolute;
-inset:0;
-z-index:30;
-display:none;
-align-items:center;
-justify-content:center;
-pointer-events:none;
-overflow:hidden;
-background:#100719dd;
-}
-
-#giftOverlay.show{
-display:flex;
-animation:fade .5s ease;
-}
-
-#giftOverlay.royal{
-background:radial-gradient(circle,#795121,#170c0c 70%);
-}
-
-#giftOverlay.universe{
-background:radial-gradient(circle,#4e218d,#05071e 70%);
-}
-
-#giftOverlay.galaxy{
-background:radial-gradient(circle,#213c9a,#150721 70%);
-}
-
-#giftOverlay.rocket{
-background:radial-gradient(circle,#194c85,#060c21 70%);
-}
-
-#giftOverlay.vip{
-background:radial-gradient(circle,#85521e,#130b0b 70%);
-}
-
-#giftOverlay.diamond{
-background:radial-gradient(circle,#196a8b,#091220 70%);
-}
-
-.giftCard{
-position:relative;
-width:1000px;
-text-align:center;
-z-index:2;
-padding:35px;
-}
-
-#giftBadge{
-font-size:23px;
-letter-spacing:7px;
-color:#ffe1a0;
-}
-
-#giftIcon{
-font-size:170px;
-margin:20px 0;
-animation:beat 1.4s infinite;
-filter:drop-shadow(0 0 45px #ffc45e);
-}
-
-#giftName{
-font-size:60px;
-font-weight:900;
-overflow-wrap:anywhere;
-color:#ffe2aa;
-text-shadow:0 0 35px #e7a54e;
-}
-
-#giftText{
-font-size:38px;
-margin-top:18px;
-}
-
-#giftValue{
-font-size:23px;
-color:#ffe0a0;
-margin-top:10px;
-}
-
-#giftThanks{
-font-size:22px;
-letter-spacing:5px;
-margin-top:24px;
-color:#f4c3dc;
-}
-
-.spark{
-position:absolute;
-pointer-events:none;
-animation:rise 3s linear forwards;
-}
-
-#start{
-position:absolute;
-right:12px;
-bottom:10px;
-z-index:50;
-}
-
-button{
-border:0;
-border-radius:9px;
-padding:14px 20px;
-background:linear-gradient(110deg,#df397f,#a940bb);
-color:white;
-font-size:18px;
-font-weight:bold;
-cursor:pointer;
-}
-
-#settings{
-position:absolute;
-inset:0;
-z-index:100;
-display:none;
-align-items:center;
-justify-content:center;
-background:#08040df5;
-}
-
-#settings.show{
-display:flex;
-}
-
-#settings section{
-width:850px;
-padding:25px;
-text-align:center;
-border:1px solid #ed649c;
-border-radius:20px;
-background:#24142d;
-}
-
-#settings button{
-margin:6px;
-}
-
-select{
-max-width:90%;
-padding:10px;
-font-size:18px;
-}
-
-@keyframes beat{
-0%,100%{transform:scale(1)}
-50%{transform:scale(1.13)}
-}
-
-@keyframes float{
-to{transform:translateY(-9px)}
-}
-
-@keyframes fade{
-from{opacity:0}
-to{opacity:1}
-}
-
-@keyframes rise{
-0%{
-transform:translateY(0) rotate(0deg);
-opacity:0;
-}
-20%{opacity:1}
-100%{
-transform:translateY(-1000px) rotate(220deg);
-opacity:0;
-}
-}
-
 </style>
 </head>
 
 <body>
 
-<div id="screen">
-
-<canvas id="ambient"></canvas>
-
-<div id="stage">
-
-<header>
-
-<div>
-
-<h1 id="logo">GECE 00:00</h1>
-
-<div class="subtitle">
-AŞK • İTİRAF • TANIŞMA
-</div>
-
-</div>
-
-<div>
-
-<div id="live">
-18+ TANIŞMA ODASI
-</div>
-
-<div class="stats">
-
-<span id="participants">👥 0 katılımcı</span>
-
-<span id="likes">❤️ 0</span>
-
-<span id="gifts">🎁 0</span>
-
-</div>
-
-</div>
-
-</header>
-
-<div class="question">
-
-<div class="questionLabel">
-GECENİN SORUSU
-</div>
-
-<div id="questionText">
-Aşk mı, tutku mu?
-</div>
-
-<div id="questionClock">30 sn</div>
-
-<div id="progress"></div>
-
-</div>
-
 <main>
 
-<div class="panel">
-
-<h2>💬 GECE SOHBETİ</h2>
-
-<div id="chatList">
-
-<div class="message">
-<b>GECE 00:00</b>
-<span>Geceye hoş geldiniz.</span>
-</div>
-
-</div>
-
-</div>
-
-<div class="matchArea">
-
-<div class="matchTitle">
-GECENİN EŞLEŞMESİ
-</div>
-
-<div id="matchContent">
-
-<div class="pair">
-
-<div class="person">
-
-<div class="avatar" id="avatar1">?</div>
-
-<div class="personName" id="first">
-Kim olacak?
-</div>
-
-</div>
-
-<div class="bigHeart">💗</div>
-
-<div class="person">
-
-<div class="avatar" id="avatar2">?</div>
-
-<div class="personName" id="second">
-Kim olacak?
-</div>
-
-</div>
-
-</div>
-
-<div id="compatibility">
-Belki de aradığın kişi burada...
-</div>
-
-<div id="matchCaption">
-Gönüllü katılım • Eğlence amaçlı eşleşme
-</div>
-
-</div>
-
-<div id="matchClock">
-Yeni eşleşme: 60 saniye
-</div>
-
-</div>
-
-<div class="panel vipPanel">
-
-<h2>👑 GECENİN YILDIZLARI</h2>
-
-<div id="leader">
-
-<div class="crown">👑</div>
-
-<div id="leaderName">
-Henüz destekçi yok
-</div>
-
-<div id="leaderValue">
-Gecenin en büyük destekçisi
-</div>
-
-</div>
-
-<div id="supporters"></div>
-
-<div id="lastGift">
-🎁 Henüz hediye gelmedi
-</div>
-
-</div>
-
-</main>
-
-<div id="notice">
-YORUMLARA 18+ KATIL YAZ VE TANIŞMAYA BAŞLA
-</div>
-
-<div class="gifts">
-
-<div class="gift">
-<span class="giftIcon">🌹</span>
-<div><b>Gül</b><small>Gül yağmuru</small></div>
-</div>
-
-<div class="gift">
-<span class="giftIcon">❤️</span>
-<div><b>Kalp</b><small>Kalp yağmuru</small></div>
-</div>
-
-<div class="gift">
-<span class="giftIcon">🧸</span>
-<div><b>Ayıcık</b><small>Romantik efekt</small></div>
-</div>
-
-<div class="gift">
-<span class="giftIcon">💐</span>
-<div><b>Çiçek Buketi</b><small>Çiçek gösterisi</small></div>
-</div>
-
-<div class="gift">
-<span class="giftIcon">💎</span>
-<div><b>Elmas</b><small>Işıltı gösterisi</small></div>
-</div>
-
-<div class="gift premium">
-<span class="giftIcon">🌌</span>
-<div><b>Galaksi</b><small>Yıldız gösterisi</small></div>
-</div>
-
-<div class="gift premium">
-<span class="giftIcon">🚀</span>
-<div><b>Roket</b><small>Uzay gösterisi</small></div>
-</div>
-
-<div class="gift premium">
-<span class="giftIcon">🏎️</span>
-<div><b>Spor Araba</b><small>VIP gösterisi</small></div>
-</div>
-
-<div class="gift premium">
-<span class="giftIcon">🦁</span>
-<div><b>Aslan</b><small>Kraliyet gösterisi</small></div>
-</div>
-
-<div class="gift premium">
-<span class="giftIcon">🪐</span>
-<div><b>Universe</b><small>Evren gösterisi</small></div>
-</div>
-
-</div>
-
-<footer>
-
-<span>18+ • Ücretsiz eşleşme</span>
-
-<span id="hint">HER GECE YENİ BİR HİKÂYE</span>
-
-<span>Ayrılmak için AYRIL yaz</span>
-
-</footer>
-
-</div>
-
-<div id="giftOverlay">
-
-<div class="giftCard">
-
-<div id="giftBadge">
-GECENİN YILDIZI
-</div>
-
-<div id="giftIcon">👑</div>
-
-<div id="giftName"></div>
-
-<div id="giftText"></div>
-
-<div id="giftValue"></div>
-
-<div id="giftThanks">
-DESTEĞİN İÇİN TEŞEKKÜRLER
-</div>
-
-</div>
-
-</div>
-
-<button id="start" onclick="start()">
-🔊 GECEYİ BAŞLAT
-</button>
-
-<div id="settings">
+<h1>✦ Kaderin Fısıltısı ✦</h1>
+
+<small>
+Yapay zekâ yayıncısı • Eğlence amaçlı burç yorumları •
+<span id="status">Bağlanıyor</span>
+</small>
 
 <section>
 
-<h2>GECE 00:00 V2 — Yönetim</h2>
+<div class="portrait">
+  <span>Karakter görselini yükle</span>
+  <img id="avatar" hidden>
+</div>
 
-<p id="status">Bağlantı bekleniyor</p>
-
-<button onclick="start()">Tam ekran ve ses</button>
-
-<button onclick="stopAudio()">Sesi kapat</button>
-
-<button onclick="testVoice()">Spiker testi</button>
-
-<button onclick="testGift('royal')">Aslan testi</button>
-
-<button onclick="testGift('universe')">Universe testi</button>
-
-<button onclick="testGift('galaxy')">Galaksi testi</button>
-
-<p>Türkçe erkek sesi seçimi</p>
-
-<select id="voiceSelect"></select>
-
-<p>Konuşma hızı</p>
-
-<input type="range"
-min=".75" max="1.15"
-step=".05" value=".95"
-oninput="voiceRate=+this.value">
-
-<p>Ses kalınlığı</p>
-
-<input type="range"
-min=".65" max="1.15"
-step=".05" value=".85"
-oninput="voicePitch=+this.value">
-
-<p>Arka plan müziği</p>
-
-<input type="range"
-min="0" max=".6"
-step=".01" value=".18"
-oninput="volume=+this.value;duck()">
-
-<br><br>
-
-<button onclick="$('settings').classList.remove('show')">
-Yayına dön
-</button>
+<aside>
+  <h2>👑 Yıldız Destekçileri</h2>
+  <div id="top">Henüz destekçi yok</div>
+  <hr>
+  <p id="gift">Son hediye bekleniyor</p>
+</aside>
 
 </section>
 
-</div>
+<footer id="words">
+  Burcunu yoruma yaz ✨
+</footer>
+
+<div id="controls">
+
+<label>
+  Karakter görseli
+  <input id="file" type="file" accept="image/*" hidden>
+</label>
+
+<button id="start">Sesi aç</button>
+<button id="test">Ses testi</button>
+<button id="hide">Yayın modu</button>
 
 </div>
+
+<small>
+Kontrolleri geri açmak için başlığa dokun.
+</small>
+
+</main>
+
+<div id="flash" hidden></div>
+
+<script src="/socket.io/socket.io.js"></script>
 
 <script>
 
-const $=id=>document.getElementById(id);
+const $ = id => document.getElementById(id);
 
-const fmt=n=>Number(n||0)
-.toLocaleString("tr-TR");
+let enabled = false;
+let q = [];
+let busy = false;
 
-function fit(){
+function speak(t) {
 
-const w=window.visualViewport?.width||innerWidth;
+  $('words').textContent = t;
 
-const h=window.visualViewport?.height||innerHeight;
+  if (!enabled) return;
 
-const s=Math.min(w/1600,h/900)*.99;
+  if (q.length < 8) q.push(t);
 
-$("screen").style.transform=
-"translate(-50%,-50%) scale("+s+")";
-
+  next();
 }
 
-addEventListener("resize",fit);
+function next() {
 
-window.visualViewport?.addEventListener("resize",fit);
+  if (busy || !q.length) return;
 
-document.addEventListener("fullscreenchange",fit);
+  busy = true;
 
-fit();
+  const u = new SpeechSynthesisUtterance(q.shift());
 
-// HAREKETLI ARKA PLAN
+  u.lang = 'tr-TR';
+  u.rate = .94;
 
-const canvas=$("ambient");
+  const v = speechSynthesis.getVoices().find(
+    v => v.lang.startsWith('tr') &&
+    /female|kadın|filiz|emel/i.test(v.name)
+  ) || speechSynthesis.getVoices().find(
+    v => v.lang.startsWith('tr')
+  );
 
-canvas.width=1600;
-canvas.height=900;
+  if (v) u.voice = v;
 
-const c=canvas.getContext("2d");
+  u.onend = u.onerror = () => {
+    busy = false;
+    next();
+  };
 
-const particles=[];
-
-function spawn(n=1){
-
-for(let i=0;i<n;i++){
-
-if(particles.length>=160)break;
-
-particles.push({
-
-x:Math.random()*1600,
-
-y:900+Math.random()*100,
-
-size:8+Math.random()*25,
-
-speed:.5+Math.random()*2,
-
-phase:Math.random()*7,
-
-alpha:.12+Math.random()*.35,
-
-color:Math.random()>.5
-?"#ff4b8b":"#b94bff"
-
-});
-
+  speechSynthesis.speak(u);
 }
 
-}
-
-function heart(p){
-
-c.save();
-
-c.translate(p.x,p.y);
-
-c.scale(p.size/30,p.size/30);
-
-c.globalAlpha=p.alpha;
-
-c.fillStyle=p.color;
-
-c.shadowColor=p.color;
-
-c.shadowBlur=15;
-
-c.beginPath();
-
-c.moveTo(0,10);
-
-c.bezierCurveTo(
--30,-10,-20,-35,0,-20
-);
-
-c.bezierCurveTo(
-20,-35,30,-10,0,10
-);
-
-c.fill();
-
-c.restore();
-
-}
-
-function draw(){
-
-c.clearRect(0,0,1600,900);
-
-const t=performance.now()/1000;
-
-if(Math.random()<.15)spawn();
-
-for(let i=particles.length-1;i>=0;i--){
-
-const p=particles[i];
-
-p.y-=p.speed;
-
-p.x+=Math.sin(t+p.phase)*.5;
-
-heart(p);
-
-if(p.y< -50)
-particles.splice(i,1);
-
-}
-
-requestAnimationFrame(draw);
-
-}
-
-spawn(40);
-
-draw();
-
-// CANLI DURUM
-
-let questionEnd=Date.now()+30000;
-
-let matchEnd=Date.now()+60000;
-
-let offset=0;
-
-let lastMatchTime=0;
-
-function render(d){
-
-offset=d.now-Date.now();
-
-questionEnd=d.questionEnd;
-
-matchEnd=d.matchEnd;
-
-$("questionText").textContent=d.question;
-
-$("participants").textContent=
-"👥 "+d.participants+" katılımcı";
-
-$("likes").textContent=
-"❤️ "+fmt(d.totalLikes);
-
-$("gifts").textContent=
-"🎁 "+fmt(d.totalGifts);
-
-$("status").textContent=d.online
-?"🟢 TikTok bağlantısı aktif"
-:"🟠 TikTok yayını bekleniyor";
-
-$("live").textContent=d.online
-?"● CANLI • 18+ TANIŞMA ODASI"
-:"BAĞLANTI BEKLENİYOR";
-
-if(d.currentMatch){
-
-showMatch(d.currentMatch);
-
-}else{
-
-$("first").textContent="Kim olacak?";
-
-$("second").textContent="Kim olacak?";
-
-$("avatar1").textContent="?";
-
-$("avatar2").textContent="?";
-
-$("compatibility").textContent=
-"Belki de aradığın kişi burada...";
-
-$("matchCaption").textContent=
-"Gönüllü katılım • Eğlence amaçlı eşleşme";
-
-}
-
-renderSupporters(d.supporters||[]);
-
-if(d.lastGift){
-
-$("lastGift").textContent=
-"Son hediye: "+
-d.lastGift.icon+" "+
-d.lastGift.name+" • "+
-d.lastGift.gift+
-" × "+d.lastGift.count;
-
-}
-
-}
-
-function renderSupporters(list){
-
-const first=list[0];
-
-$("leaderName").textContent=first
-?first.name
-:"Henüz destekçi yok";
-
-$("leaderValue").textContent=first
-?fmt(first.diamonds)+" hediye değer puanı"
-:"Gecenin en büyük destekçisi";
-
-const box=$("supporters");
-
-box.replaceChildren();
-
-list.slice(1,3).forEach((p,i)=>{
-
-const row=document.createElement("div");
-
-row.className="supporter";
-
-const name=document.createElement("span");
-
-name.textContent=
-(i===0?"🥈 ":"🥉 ")+p.name;
-
-const value=document.createElement("strong");
-
-value.textContent=fmt(p.diamonds);
-
-row.append(name,value);
-
-box.append(row);
-
-});
-
-}
-
-setInterval(()=>{
-
-const now=Date.now()+offset;
-
-const q=Math.max(
-0,Math.ceil((questionEnd-now)/1000)
-);
-
-const m=Math.max(
-0,Math.ceil((matchEnd-now)/1000)
-);
-
-$("questionClock").textContent=q+" sn";
-
-$("matchClock").textContent=
-"Yeni eşleşme: "+m+" saniye";
-
-$("progress").style.width=
-Math.min(100,q/30*100)+"%";
-
-},200);
-
-// YORUMLAR
-
-function addChat(d){
-
-const box=document.createElement("div");
-
-box.className="message";
-
-const name=document.createElement("b");
-
-name.textContent=d.name;
-
-const text=document.createElement("span");
-
-text.textContent=d.text;
-
-box.append(name,text);
-
-$("chatList").prepend(box);
-
-while($("chatList").children.length>5){
-
-$("chatList").lastElementChild.remove();
-
-}
-
-}
-
-// ESLESME
-
-function showMatch(d){
-
-$("first").textContent=d.first;
-
-$("second").textContent=d.second;
-
-$("avatar1").textContent=
-Array.from(d.first||"?")[0].toUpperCase();
-
-$("avatar2").textContent=
-Array.from(d.second||"?")[0].toUpperCase();
-
-$("compatibility").textContent=
-"%"+d.score+" EĞLENCE UYUMU";
-
-$("matchCaption").textContent=
-"Rastgele puan • Gerçek ilişki analizi değildir";
-
-if(lastMatchTime!==d.time){
-
-lastMatchTime=d.time;
-
-spawn(60);
-
-chime();
-
-}
-
-}
-
-// BILDIRIM
-
-let noticeTimer;
-
-function notice(text){
-
-$("notice").textContent=text;
-
-clearTimeout(noticeTimer);
-
-noticeTimer=setTimeout(()=>{
-
-$("notice").textContent=
-"YORUMLARA 18+ KATIL YAZ VE TANIŞMAYA BAŞLA";
-
-},6000);
-
-}
-
-// BUYUK HEDIYE ANIMASYONLARI
-
-const giftQueue=[];
-
-let giftBusy=false;
-
-const effectIcons={
-
-royal:["👑","🦁","✨","💎"],
-
-universe:["🪐","🌟","🌌","✨"],
-
-galaxy:["🌌","⭐","💫","✨"],
-
-rocket:["🚀","⭐","☄️","✨"],
-
-vip:["🏎️","👑","✨","💎"],
-
-diamond:["💎","✨","⭐"],
-
-rose:["🌹","💐","🌸"],
-
-heart:["❤️","💗","💖"]
-
+$('start').onclick = () => {
+  enabled = true;
+  speak('Kaderin Fısıltısına hoş geldiniz.');
 };
 
-function gift(d){
-
-if(giftQueue.length>=30)
-giftQueue.shift();
-
-giftQueue.push(d);
-
-nextGift();
-
-}
-
-function nextGift(){
-
-if(giftBusy||!giftQueue.length)return;
-
-giftBusy=true;
-
-const d=giftQueue.shift();
-
-const overlay=$("giftOverlay");
-
-overlay.className="show "+d.effect;
-
-$("giftBadge").textContent=d.big
-?"ÖZEL HEDİYE GÖSTERİSİ"
-:"GÜZEL DESTEĞİN İÇİN";
-
-$("giftIcon").textContent=d.icon||"🎁";
-
-$("giftName").textContent=d.name;
-
-$("giftText").textContent=
-d.gift+" × "+d.count;
-
-$("giftValue").textContent=d.diamonds>0
-?fmt(d.diamonds)+" hediye değer puanı"
-:"";
-
-const icons=
-effectIcons[d.effect]||effectIcons.heart;
-
-const n=d.big?85:25;
-
-for(let i=0;i<n;i++){
-
-const el=document.createElement("div");
-
-el.className="spark";
-
-el.textContent=
-icons[Math.floor(Math.random()*icons.length)];
-
-el.style.left=Math.random()*100+"%";
-
-el.style.top=(85+Math.random()*30)+"%";
-
-el.style.fontSize=
-(25+Math.random()*55)+"px";
-
-el.style.animationDelay=
-Math.random()*2+"s";
-
-el.style.animationDuration=
-(2+Math.random()*3)+"s";
-
-overlay.append(el);
-
-}
-
-spawn(d.big?100:35);
-
-chime(d.big);
-
-setTimeout(()=>{
-
-overlay.className="";
-
-overlay.querySelectorAll(".spark")
-.forEach(el=>el.remove());
-
-giftBusy=false;
-
-nextGift();
-
-},d.big?8500:3000);
-
-}
-
-// ROMANTIK MUZIK
-
-let ctx;
-let master;
-let enabled=false;
-let speaking=false;
-let volume=.18;
-let musicTimer;
-let step=0;
-
-function duck(){
-
-if(!ctx||!master)return;
-
-master.gain.setTargetAtTime(
-enabled?volume*(speaking?.1:1):0,
-ctx.currentTime,.25
-);
-
-}
-
-function tone(
-note,time,duration,amp,type="sine"
-){
-
-if(!ctx||!master)return;
-
-const o=ctx.createOscillator();
-
-const g=ctx.createGain();
-
-o.type=type;
-
-o.frequency.value=
-440*Math.pow(2,(note-69)/12);
-
-g.gain.setValueAtTime(.001,time);
-
-g.gain.linearRampToValueAtTime(
-amp,time+.08
-);
-
-g.gain.exponentialRampToValueAtTime(
-.001,time+duration
-);
-
-o.connect(g);
-
-g.connect(master);
-
-o.start(time);
-
-o.stop(time+duration+.05);
-
-}
-
-function music(){
-
-if(!enabled||!ctx)return;
-
-const t=ctx.currentTime+.05;
-
-const chords=[
-
-[48,55,60,64,67],
-
-[45,52,57,60,64],
-
-[41,48,53,57,60],
-
-[43,50,55,59,62]
-
-];
-
-const chord=chords[step++%4];
-
-tone(chord[0]-12,t,3.8,.25);
-
-chord.forEach((n,i)=>{
-
-tone(n,t+i*.15,3.5,.065,"triangle");
-
-});
-
-for(let i=0;i<8;i++){
-
-tone(
-chord[1+i%4]+12,
-t+i*.48,
-1.2,.07
-);
-
-}
-
-}
-
-function chime(big=false){
-
-if(!enabled||!ctx)return;
-
-const notes=big
-?[48,55,60,64,67,72,76,84]
-:[60,64,67,72];
-
-notes.forEach((n,i)=>{
-
-tone(
-n,ctx.currentTime+i*.18,
-1.5,.18
-);
-
-});
-
-}
-
-// SAKIN ERKEK SUNUCU SESI
-
-let voiceRate=.95;
-
-let voicePitch=.85;
-
-let voices=[];
-
-let selectedVoice=null;
-
-function loadVoices(){
-
-if(!window.speechSynthesis)return;
-
-voices=speechSynthesis.getVoices()
-.filter(v=>v.lang.toLowerCase().startsWith("tr"));
-
-const select=$("voiceSelect");
-
-const previous=select.value;
-
-select.replaceChildren();
-
-if(!voices.length){
-
-const option=document.createElement("option");
-
-option.textContent="Türkçe ses bulunamadı";
-
-option.value="";
-
-select.append(option);
-
-selectedVoice=null;
-
-return;
-
-}
-
-voices.forEach(v=>{
-
-const option=document.createElement("option");
-
-option.value=v.voiceURI;
-
-option.textContent=v.name;
-
-select.append(option);
-
-});
-
-selectedVoice=
-
-voices.find(v=>v.voiceURI===previous)
-
-||voices.find(v=>
-/ahmet|mehmet|erkek|male/i.test(v.name)
-)
-
-||voices[0];
-
-select.value=selectedVoice.voiceURI;
-
-}
-
-$("voiceSelect").onchange=()=>{
-
-selectedVoice=voices.find(v=>
-v.voiceURI===$("voiceSelect").value
-)||null;
-
+$('test').onclick = () => {
+  speak('Sevgili Koç, bugün kendine zaman ayır.');
 };
 
-if(window.speechSynthesis){
+$('file').onchange = e => {
 
-speechSynthesis.onvoiceschanged=loadVoices;
+  if (e.target.files[0]) {
 
-loadVoices();
+    $('avatar').src = URL.createObjectURL(
+      e.target.files[0]
+    );
 
-}
-
-const voiceQueue=[];
-
-let voiceGeneration=0;
-
-let voicePauseUntil=0;
-
-let voiceWake;
-
-function say(data){
-
-if(!enabled||!data)return;
-
-const item=typeof data==="string"
-?{text:data,priority:1}
-:data;
-
-if(!item.text)return;
-
-voiceQueue.push({
-
-...item,
-
-time:Date.now()
-
-});
-
-voiceQueue.sort(
-(a,b)=>(b.priority||1)-(a.priority||1)
-);
-
-if(voiceQueue.length>10)
-voiceQueue.pop();
-
-nextVoice();
-
-}
-
-function nextVoice(){
-
-if(!enabled||
-speaking||
-!voiceQueue.length||
-!window.speechSynthesis)return;
-
-if(Date.now()<voicePauseUntil){
-
-clearTimeout(voiceWake);
-
-voiceWake=setTimeout(
-nextVoice,
-voicePauseUntil-Date.now()
-);
-
-return;
-
-}
-
-for(let i=voiceQueue.length-1;i>=0;i--){
-
-if(Date.now()-voiceQueue[i].time>45000)
-voiceQueue.splice(i,1);
-
-}
-
-if(!voiceQueue.length)return;
-
-speaking=true;
-
-duck();
-
-const generation=voiceGeneration;
-
-const item=voiceQueue.shift();
-
-const u=new SpeechSynthesisUtterance(
-item.text
-);
-
-u.lang="tr-TR";
-
-u.rate=voiceRate;
-
-u.pitch=voicePitch;
-
-u.volume=1;
-
-if(selectedVoice)
-u.voice=selectedVoice;
-
-let finished=false;
-
-const timer=setTimeout(()=>{
-
-speechSynthesis.cancel();
-
-done();
-
-},25000);
-
-function done(){
-
-if(finished)return;
-
-finished=true;
-
-clearTimeout(timer);
-
-if(generation!==voiceGeneration)return;
-
-speaking=false;
-
-voicePauseUntil=Date.now()+1500;
-
-duck();
-
-setTimeout(nextVoice,1500);
-
-}
-
-u.onend=done;
-
-u.onerror=done;
-
-speechSynthesis.speak(u);
-
-}
-
-// TAM EKRAN
-
-async function start(){
-
-try{
-
-ctx=ctx||new(
-window.AudioContext||
-window.webkitAudioContext
-)();
-
-if(!master){
-
-master=ctx.createGain();
-
-const compressor=
-ctx.createDynamicsCompressor();
-
-master.connect(compressor);
-
-compressor.connect(ctx.destination);
-
-}
-
-const resume=ctx.resume();
-
-if(!document.fullscreenElement){
-
-try{
-
-await document.documentElement.requestFullscreen();
-
-}catch(e){}
-
-}
-
-await resume;
-
-enabled=true;
-
-duck();
-
-loadVoices();
-
-clearInterval(musicTimer);
-
-music();
-
-musicTimer=setInterval(music,3840);
-
-$("start").style.display="none";
-
-$("settings").classList.remove("show");
-
-try{
-
-await screen.orientation?.lock?.("landscape");
-
-}catch(e){}
-
-fit();
-
-say({
-
-text:"Geceye hoş geldiniz... Belki de en güzel sohbet, birazdan başlayacak.",
-
-priority:2
-
-});
-
-}catch(e){
-
-notice("Ses açılamadı. Tekrar deneyin.");
-
-}
-
-}
-
-function stopAudio(){
-
-enabled=false;
-
-clearInterval(musicTimer);
-
-clearTimeout(voiceWake);
-
-voiceQueue.length=0;
-
-voiceGeneration++;
-
-window.speechSynthesis?.cancel();
-
-speaking=false;
-
-voicePauseUntil=0;
-
-duck();
-
-$("start").style.display="block";
-
-}
-
-// YONETIM PANELI
-
-let taps=0;
-
-let lastTap=0;
-
-$("logo").onclick=()=>{
-
-if(Date.now()-lastTap>1500)
-taps=0;
-
-lastTap=Date.now();
-
-if(++taps>=5){
-
-taps=0;
-
-$("settings").classList.add("show");
-
-}
-
+    $('avatar').hidden = false;
+  }
 };
 
-function testVoice(){
+$('hide').onclick = () => {
+  $('controls').hidden = true;
+};
 
-say({
+document.querySelector('h1').onclick = () => {
+  $('controls').hidden = false;
+};
 
-text:"Geceye hoş geldin... Bazen, en güzel hikâyeler, hiç beklemediğin bir anda başlar.",
+const s = io();
 
-priority:3
+s.on('status', v => {
 
-});
-
-}
-
-function testGift(effect){
-
-$("settings").classList.remove("show");
-
-const data={
-
-royal:{gift:"Aslan",icon:"🦁"},
-
-universe:{gift:"Universe",icon:"🪐"},
-
-galaxy:{gift:"Galaksi",icon:"🌌"}
-
-}[effect];
-
-gift({
-
-...data,
-
-name:"ANİMASYON TESTİ",
-
-count:1,
-
-diamonds:0,
-
-effect,
-
-big:true
+  $('status').textContent = v
+    ? 'TikTok bağlı'
+    : 'TikTok bağlantısı bekleniyor';
 
 });
 
-say({
+s.on('speech', speak);
 
-text:"Bu bir hediye gösterisi testidir. Güzel bir gece dilerim.",
+let timer;
 
-priority:3
+s.on('gift', d => {
 
+  $('gift').textContent = d.name + ' — ' + d.gift;
+
+  $('top').replaceChildren(
+
+    ...d.top.map((p, i) => {
+
+      const el = document.createElement('p');
+
+      el.textContent =
+        ['🥇','🥈','🥉'][i] +
+        ' ' + p.name +
+        ' — ' + p.points;
+
+      return el;
+    })
+  );
+
+  if (d.points >= 1000) {
+
+    $('flash').textContent = '✦ ' + d.name + ' ✦';
+    $('flash').hidden = false;
+
+    clearTimeout(timer);
+
+    timer = setTimeout(() => {
+      $('flash').hidden = true;
+    }, 4000);
+  }
 });
-
-}
-
-const hints=[
-
-"HER GECE YENİ BİR HİKÂYE",
-
-"YENİ İNSANLAR, YENİ SOHBETLER",
-
-"İLK ADIMI AT",
-
-"GECEYE BİR KALP BIRAK",
-
-"EŞLEŞMEYE ÜCRETSİZ KATIL"
-
-];
-
-let hintIndex=0;
-
-setInterval(()=>{
-
-$("hint").textContent=
-hints[++hintIndex%hints.length];
-
-},6000);
-
-// TIKTOK BAGLANTISI
-
-if(typeof io==="function"){
-
-const socket=io();
-
-socket.on("state",render);
-
-socket.on("chat",addChat);
-
-socket.on("match",showMatch);
-
-socket.on("gift",gift);
-
-socket.on("notice",notice);
-
-socket.on("voice",say);
-
-socket.on("hearts",d=>{
-spawn(d.count);
-});
-
-socket.on("disconnect",()=>{
-
-$("status").textContent=
-"Sunucuya yeniden bağlanılıyor...";
-
-$("live").textContent=
-"BAĞLANTI BEKLENİYOR";
-
-});
-
-}
 
 </script>
-
 </body>
 </html>
