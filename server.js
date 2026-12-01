@@ -1,118 +1,187 @@
-const express = require('express');
-const http = require('http');
+const express = require("express");
+const http = require("http");
+const { Server } = require("socket.io");
+const TikTok = require("tiktok-live-connector");
+
 const app = express();
 const server = http.createServer(app);
-const io = new (require('socket.io').Server)(server);
+const io = new Server(server);
 
-app.use(express.static('public'));
+app.use(express.static("public"));
 
-const scores = new Map();
+const username = (
+  process.env.TIKTOK_USERNAME || "bosbakanligi"
+).replace(/^@/, "");
 
-const signs = [
-  'koç', 'boğa', 'ikizler', 'yengeç',
-  'aslan', 'başak', 'terazi', 'akrep',
-  'yay', 'oğlak', 'kova', 'balık'
-];
-
-const messages = [
-  'Bugün kendine zaman ayır. Yeni fikirlere açık ol.',
-  'Bugün küçük bir değişiklik sana iyi gelebilir.',
-  'Duygularını ifade etmek için güzel bir gün.'
-];
-
+const supporters = new Map();
 let connected = false;
-let last = 0;
+let retry;
+let connecting = false;
+let lastSpeech = 0;
+let client;
 
-const clean = x => String(x || 'Misafir').slice(0, 40);
+const signs = {
+  "koç": "Bugün cesaretin ön plana çıkıyor.",
+  "boğa": "Kendine zaman ayırman gereken bir gün.",
+  "ikizler": "Yeni sohbetler sana ilham verebilir.",
+  "yengeç": "Bugün duygularına kulak ver.",
+  "aslan": "Kendine güven ve enerjini koru.",
+  "başak": "Küçük detaylar bugün önemli olabilir.",
+  "terazi": "Hayatında dengeye yer aç.",
+  "akrep": "Duygularını ifade etmekten çekinme.",
+  "yay": "Yeni fikirlere açık ol.",
+  "oğlak": "Sabırlı olmak sana iyi gelebilir.",
+  "kova": "Yaratıcılığını ortaya çıkar.",
+  "balık": "Hayallerine biraz zaman ayır."
+};
 
-io.on('connection', s => {
-  s.emit('status', connected);
-});
+function top() {
+  return [...supporters.values()]
+    .sort((a,b) => b.points - a.points)
+    .slice(0,5);
+}
 
-function send(text) {
-  io.emit('speech', text);
+function speak(text) {
+  io.emit("speech", String(text).slice(0,250));
+}
+
+function nameOf(d) {
+  return String(
+    d.nickname ||
+    d.user?.nickname ||
+    d.uniqueId ||
+    d.user?.uniqueId ||
+    "Misafir"
+  ).slice(0,35);
+}
+
+function status(value) {
+  connected = value;
+  io.emit("status", value);
+}
+
+function reconnect() {
+  clearTimeout(retry);
+  retry = setTimeout(connect, 20000);
 }
 
 async function connect() {
+  if (connecting || connected) return;
+  connecting = true;
+
   try {
-    const lib = require('tiktok-live-connector');
-    const C = lib.TikTokLiveConnection || lib.WebcastPushConnection;
+    const Connector =
+      TikTok.TikTokLiveConnection ||
+      TikTok.WebcastPushConnection;
 
-    const c = new C(
-      (process.env.TIKTOK_USERNAME || 'bosbakanligi')
-        .replace(/^@/, '')
-    );
+    client = new Connector(username);
 
-    c.on('chat', d => {
-      const sign = String(d.comment || '')
-        .trim().toLocaleLowerCase('tr');
+    client.on("chat", d => {
+      const comment = String(d.comment || "")
+        .trim()
+        .toLocaleLowerCase("tr-TR");
 
-      if (signs.includes(sign) && Date.now() - last > 12000) {
-        last = Date.now();
+      const sign = Object.keys(signs).find(
+        s => comment === s
+      );
 
-        const name = clean(
-          d.nickname || d.user?.nickname || d.uniqueId
+      if (sign && Date.now() - lastSpeech > 8000) {
+        lastSpeech = Date.now();
+
+        speak(
+          `${nameOf(d)}, hoş geldin. ` +
+          `${sign} burcu için mesajım şu. ` +
+          signs[sign]
         );
-
-        const message = messages[
-          Math.floor(Math.random() * messages.length)
-        ];
-
-        send(`${name}, ${sign} burcu. ${message}`);
       }
     });
 
-    c.on('gift', d => {
-      if (d.giftType === 1 && !d.repeatEnd) return;
+    client.on("gift", d => {
+      const type =
+        d.giftType ?? d.giftDetails?.giftType;
 
-      const name = clean(
-        d.nickname || d.user?.nickname || d.uniqueId
-      );
+      if (type === 1 && !d.repeatEnd) return;
 
-      const points = Math.max(
-        0,
-        Number(d.diamondCount || d.giftDetails?.diamondCount || 0)
-        * Number(d.repeatCount || 1)
-      );
+      const name = nameOf(d);
 
       const id = String(
-        d.userId || d.user?.userId || d.uniqueId || name
+        d.userId ||
+        d.user?.userId ||
+        d.uniqueId ||
+        name
       );
 
-      scores.set(id, {
+      const points =
+        Number(
+          d.diamondCount ||
+          d.giftDetails?.diamondCount ||
+          0
+        ) * Number(d.repeatCount || 1);
+
+      supporters.set(id, {
         name,
-        points: (scores.get(id)?.points || 0) + points
+        points:
+          (supporters.get(id)?.points || 0) +
+          Math.max(0, points || 0)
       });
 
-      io.emit('gift', {
+      io.emit("gift", {
         name,
-        gift: clean(
-          d.giftName || d.giftDetails?.giftName || 'Hediye'
-        ),
         points,
-        top: [...scores.values()]
-          .sort((a, b) => b.points - a.points)
-          .slice(0, 3)
+        gift:
+          d.giftName ||
+          d.giftDetails?.giftName ||
+          "Hediye",
+        top: top()
       });
 
-      send(`${name}, güzel hediyen için çok teşekkür ederim.`);
+      speak(
+        `${name}, güzel hediyen için ` +
+        `çok teşekkür ederim.`
+      );
     });
 
-    c.on('disconnected', () => {
-      connected = false;
-      io.emit('status', false);
-      setTimeout(connect, 20000);
+    client.on("follow", d => {
+      speak(
+        `${nameOf(d)}, ailemize hoş geldin. ` +
+        `Takibin için teşekkür ederim.`
+      );
     });
 
-    await c.connect();
+    client.on("disconnected", () => {
+      status(false);
+      reconnect();
+    });
 
-    connected = true;
-    io.emit('status', true);
+    await client.connect();
+    status(true);
 
   } catch (e) {
-    console.error(e.message);
-    setTimeout(connect, 30000);
+    console.log("TikTok:", e.message);
+    status(false);
+    reconnect();
+
+  } finally {
+    connecting = false;
   }
 }
 
-server.listen(process.env.PORT || 10000, () => connect());
+io.on("connection", socket => {
+  socket.emit("status", connected);
+  socket.emit("ranking", top());
+});
+
+setInterval(() => {
+  if (connected) {
+    speak(
+      "Hoş geldiniz. Burcunuzu yorumlara " +
+      "yazarak günlük mesajınızı öğrenebilirsiniz."
+    );
+  }
+}, 90000);
+
+server.listen(
+  process.env.PORT || 10000,
+  "0.0.0.0",
+  connect
+);
