@@ -16,49 +16,60 @@ app.use(express.static("public", {
   }
 }));
 
-const USERNAME =
+const username =
   process.env.TIKTOK_USERNAME || "bosbakanligi";
 
-const MAX_HP = 10000;
-const ROUND_TIME = 180000;
+const questions = [
+  "Aşk mı, tutku mu?",
+  "İlk görüşte aşka inanıyor musun?",
+  "Şu anda hayatında biri var mı?",
+  "Eski sevgilin yazsa cevap verir misin?",
+  "İlk adımı kim atmalı?",
+  "Kıskanç biri misin?",
+  "Bir insanda ilk neye dikkat edersin?",
+  "Uzak mesafe ilişkisi yürür mü?",
+  "Aşk için şehir değiştirir misin?",
+  "Romantik mi, eğlenceli mi?",
+  "Seni en çok hangi davranış etkiler?",
+  "Güven mi, heyecan mı?",
+  "Gece sohbeti mi, gündüz buluşması mı?",
+  "Sence gerçek aşk var mı?",
+  "İdeal ilk buluşman nasıl olur?"
+];
 
 const users = new Map();
 
-let teams = freshTeams();
-let wins = { red: 0, blue: 0 };
-let round = 1;
-let endTime = Date.now() + ROUND_TIME;
-let finishing = false;
 let online = false;
 let connecting = false;
 let connection;
 let retryTimer;
-let dirty = true;
-let countdownSpoken = false;
 
-function freshTeams() {
-  return {
-    red: { hp: MAX_HP, score: 0 },
-    blue: { hp: MAX_HP, score: 0 }
-  };
-}
+let questionIndex = 0;
+let questionEnd = Date.now() + 30000;
+let matchEnd = Date.now() + 60000;
 
-function normalize(t) {
-  return String(t)
+let totalLikes = 0;
+let totalGifts = 0;
+let currentMatch = null;
+let lastGift = null;
+
+function normalize(text) {
+  return String(text)
     .toLocaleLowerCase("tr")
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/ı/g, "i")
+    .replace(/[\u0300-\u036f]/g,"")
+    .replace(/ı/g,"i")
     .trim();
 }
 
-function teamName(team) {
-  return team === "red"
-    ? "Kırmızı"
-    : "Mavi";
+function clean(text,max=100) {
+  return String(text || "")
+    .replace(/[\u0000-\u001f]/g,"")
+    .slice(0,max);
 }
 
 function person(d) {
+
   const u = d.user || {};
 
   const id = String(
@@ -73,323 +84,209 @@ function person(d) {
   if (!id) return null;
 
   if (!users.has(id)) {
-    users.set(id, {
+
+    users.set(id,{
       id,
-      name: String(
+      name:clean(
         d.nickname ||
         u.nickname ||
         d.uniqueId ||
         u.uniqueId ||
-        "Savaşçı"
-      ).slice(0,40),
-
-      team: null,
-      score: 0,
-      pending: [],
-      followed: false,
-      shared: false
+        "Misafir",35
+      ),
+      joined:false,
+      likes:0,
+      gifts:0,
+      followed:false,
+      lastChat:0,
+      lastActive:Date.now()
     });
+
   }
 
-  return users.get(id);
+  const p = users.get(id);
+
+  p.lastActive = Date.now();
+
+  return p;
+}
+
+function voice(text,priority=1) {
+
+  io.emit("voice",{
+    text:clean(text,220),
+    priority
+  });
+
 }
 
 function notice(text) {
-  io.emit("notice", text);
+  io.emit("notice",clean(text,150));
 }
 
-function voice(text, priority = 1) {
-  io.emit("voice", { text, priority });
+function eligible() {
+
+  return [...users.values()].filter(p =>
+    p.joined &&
+    Date.now()-p.lastActive < 600000
+  );
+
 }
 
 function state() {
-  const players = [...users.values()];
 
   return {
-    teams,
-    wins,
-    maxHp: MAX_HP,
-    round,
-    endTime,
-    now: Date.now(),
     online,
-    finishing,
-
-    redCount: players.filter(
-      p => p.team === "red"
-    ).length,
-
-    blueCount: players.filter(
-      p => p.team === "blue"
-    ).length,
-
-    top: players
-      .filter(p => p.score > 0)
-      .sort((a,b) => b.score-a.score)
-      .slice(0,5)
-      .map(p => ({
-        name: p.name,
-        team: p.team,
-        score: p.score
-      }))
+    question:questions[questionIndex],
+    questionEnd,
+    matchEnd,
+    now:Date.now(),
+    participants:eligible().length,
+    totalLikes,
+    totalGifts,
+    currentMatch,
+    lastGift
   };
+
 }
 
-function attack(
-  p, damage, type,
-  icon, gift = ""
-) {
-  damage = Math.floor(Number(damage));
+function broadcast() {
+  io.emit("state",state());
+}
 
-  if (!Number.isFinite(damage) ||
-      damage <= 0) return;
+function nextQuestion() {
 
-  if (!p.team || finishing) {
+  questionIndex =
+    (questionIndex+1)%questions.length;
 
-    const last = p.pending.at(-1);
+  questionEnd = Date.now()+30000;
 
-    if (last && type === "like" &&
-        last.type === "like") {
-      last.damage += damage;
-    } else {
-      p.pending.push({
-        damage,type,icon,gift
-      });
-    }
+  io.emit("question",{
+    text:questions[questionIndex]
+  });
+
+  if (online) {
+
+    voice(
+      "Gecenin yeni sorusu... "+
+      questions[questionIndex],
+      1
+    );
+
+  }
+
+  broadcast();
+}
+
+function matchPeople() {
+
+  matchEnd = Date.now()+60000;
+
+  const pool = eligible();
+
+  if (pool.length < 2) {
+
+    currentMatch = null;
+
+    notice(
+      "Eşleşme için en az iki gönüllü yetişkin bekleniyor."
+    );
+
+    broadcast();
 
     return;
   }
 
-  const enemy =
-    p.team === "red" ? "blue" : "red";
+  const a = pool.splice(
+    Math.floor(Math.random()*pool.length),1
+  )[0];
 
-  const applied = Math.min(
-    damage, teams[enemy].hp
+  const b = pool[
+    Math.floor(Math.random()*pool.length)
+  ];
+
+  currentMatch = {
+    first:a.name,
+    second:b.name,
+    score:Math.floor(Math.random()*41)+60,
+    time:Date.now()
+  };
+
+  // Her yeni eşleşme için yeniden onay gerekir.
+
+  a.joined = false;
+  b.joined = false;
+
+  io.emit("match",currentMatch);
+
+  voice(
+    "Ve gecenin yeni eşleşmesi geliyor... "+
+    a.name+" ve "+b.name+
+    ". Bakalım sohbetleri nasıl ilerleyecek?",
+    2
   );
 
-  teams[p.team].score += applied;
-
-  teams[enemy].hp -= applied;
-
-  p.score += applied;
-
-  dirty = true;
-
-  io.emit("attack", {
-    name: p.name,
-    team: p.team,
-    damage: applied,
-    type,
-    icon,
-    gift
-  });
-
-  if (teams[enemy].hp <= 0) {
-    finishRound(p.team);
-  }
+  broadcast();
 }
 
-function flushPending(p) {
-  while (
-    p.team &&
-    !finishing &&
-    p.pending.length
-  ) {
-    const a = p.pending.shift();
+setInterval(()=>{
 
-    attack(
-      p,a.damage,a.type,
-      a.icon,a.gift
-    );
-  }
-}
+  const now = Date.now();
 
-function finishRound(winner) {
-  if (finishing) return;
+  if (now >= questionEnd)
+    nextQuestion();
 
-  finishing = true;
+  if (now >= matchEnd)
+    matchPeople();
 
-  if (!winner) {
+},1000);
 
-    if (teams.red.score > teams.blue.score)
-      winner = "red";
+setInterval(broadcast,3000);
 
-    else if (
-      teams.blue.score > teams.red.score
-    )
-      winner = "blue";
+setInterval(()=>{
 
-    else winner = "draw";
-  }
+  if (!online) return;
 
-  if (winner !== "draw") {
-    wins[winner]++;
-  }
+  voice(
+    "Geceye hoş geldiniz... "+
+    "On sekiz yaşından büyükseniz, "+
+    "eşleşmeye katılmak için yorumlara katıl yazabilirsiniz.",
+    1
+  );
 
-  io.emit("champion", {
-    winner,
-    round,
-    teams
-  });
-
-  if (winner === "draw") {
-
-    if (teams.red.score > 0) {
-      voice(
-        "Mücadele beraberlikle sonuçlandı!",
-        3
-      );
-    }
-
-  } else {
-
-    voice(
-      "Ve zafer! " +
-      teamName(winner) +
-      " takım bu turun şampiyonu!",
-      3
-    );
-
-  }
-
-  dirty = true;
-
-  setTimeout(() => {
-
-    teams = freshTeams();
-
-    for (const p of users.values()) {
-      p.score = 0;
-    }
-
-    round++;
-
-    endTime = Date.now() + ROUND_TIME;
-
-    finishing = false;
-    countdownSpoken = false;
-    dirty = true;
-
-    notice(
-      "Yeni tur başladı! Takımını seç!"
-    );
-
-    for (const p of users.values()) {
-      if (finishing) break;
-      flushPending(p);
-    }
-
-  },6500);
-}
-
-setInterval(() => {
-
-  const remaining =
-    endTime - Date.now();
-
-  if (!finishing &&
-      remaining <= 10000 &&
-      remaining > 0 &&
-      !countdownSpoken) {
-
-    countdownSpoken = true;
-
-    if (
-      teams.red.score +
-      teams.blue.score > 0
-    ) {
-      voice(
-        "Dikkat savaşçılar! Son on saniye!",
-        2
-      );
-    }
-  }
-
-  if (!finishing && remaining <= 0) {
-    finishRound();
-  }
-
-  if (dirty) {
-    io.emit("state",state());
-    dirty = false;
-  }
-
-},250);
-
-setInterval(() => {
-  io.emit("state",state());
-},3000);
+},120000);
 
 function giftInfo(d) {
 
-  const name = String(
+  const name = clean(
     d.giftName ||
     d.giftDetails?.giftName ||
-    "Hediye"
+    "Hediye",40
   );
 
   const g = normalize(name);
 
   if (/lion|aslan/.test(g))
-    return {
-      name,damage:8000,
-      type:"dragon",icon:"🐉",
-      speech:"Ejderhanın gücü serbest kaldı!"
-    };
+    return {name,icon:"👑",effect:"royal"};
 
   if (/galaxy|galaksi/.test(g))
-    return {
-      name,damage:4000,
-      type:"meteor",icon:"☄️",
-      speech:"Dikkat! Dev meteor saldırısı!"
-    };
-
-  if (/donut|doughnut/.test(g))
-    return {
-      name,damage:1000,
-      type:"fire",icon:"🔥",
-      speech:"Dev ateş topu saldırısı!"
-    };
-
-  if (/tulip|lale/.test(g))
-    return {
-      name,damage:500,
-      type:"lightning",icon:"⚡",
-      speech:"Yıldırım saldırısı!"
-    };
-
-  if (/heart|kalp/.test(g))
-    return {
-      name,damage:250,
-      type:"power",icon:"💥",
-      speech:"Güçlü darbe!"
-    };
+    return {name,icon:"🌌",effect:"galaxy"};
 
   if (/rose|gul/.test(g))
-    return {
-      name,damage:100,
-      type:"sword",icon:"⚔️",
-      speech:"Kılıç saldırısı!"
-    };
+    return {name,icon:"🌹",effect:"rose"};
 
-  return {
-    name,
-    damage:Math.max(
-      100,
-      (Number(
-        d.diamondCount ??
-        d.giftDetails?.diamondCount
-      ) || 1)*25
-    ),
-    type:"power",
-    icon:"💥",
-    speech:"Özel saldırı!"
-  };
+  if (/heart|kalp/.test(g))
+    return {name,icon:"❤️",effect:"heart"};
+
+  return {name,icon:"💝",effect:"heart"};
 }
 
 function retry() {
+
   clearTimeout(retryTimer);
+
   retryTimer = setTimeout(connect,15000);
+
 }
 
 async function connect() {
@@ -404,67 +301,106 @@ async function connect() {
       lib.TikTokLiveConnection ||
       lib.WebcastPushConnection;
 
-    const c = new C(USERNAME,{
+    const c = new C(username,{
       processInitialData:false
     });
 
     connection = c;
 
-    c.on("chat",d => {
+    c.on("chat",d=>{
 
       if (connection !== c) return;
 
       const p = person(d);
+
       if (!p) return;
 
-      const t = normalize(
-        d.comment || d.content || ""
+      const text = clean(
+        d.comment || d.content || "",120
       );
 
-      let team = null;
+      const t = normalize(text);
 
-      if (
-        ["kirmizi","red","1","🔴"].includes(t)
-      ) team = "red";
+      if (t === "ayril" ||
+          t === "iptal" ||
+          t === "cik") {
 
-      if (
-        ["mavi","blue","2","🔵"].includes(t)
-      ) team = "blue";
+        p.joined = false;
 
-      if (!team || p.team === team) return;
+        notice(p.name+" eşleşmeden ayrıldı.");
 
-      if (p.team && p.score > 0) {
-        notice(
-          p.name +
-          ", takımını sonraki tur değiştirebilirsin."
-        );
+        broadcast();
+
         return;
       }
 
-      p.team = team;
+      if (t === "katil" ||
+          t === "esles") {
 
-      dirty = true;
+        notice(
+          p.name+
+          ", yetişkinsen ve eşleşmeyi kabul ediyorsan 18+ KATIL yaz."
+        );
 
-      notice(
-        p.name + ", " +
-        teamName(team) +
-        " takımına katıldı!"
-      );
+        return;
+      }
 
-      voice(
-        p.name + "! " +
-        teamName(team) +
-        " takımın saflarına hoş geldin!",
-        1
-      );
+      if (t === "18+ katil") {
 
-      flushPending(p);
+        if (p.joined) return;
 
-      console.log("JOIN",p.name,team);
+        p.joined = true;
+
+        notice(
+          p.name+
+          " eşleşme listesine katıldı."
+        );
+
+        voice(
+          p.name+
+          ", geceye hoş geldin.",
+          1
+        );
+
+        broadcast();
+
+        return;
+      }
+
+      // Yorumların ekrana yansımasını sınırla.
+
+      if (Date.now()-p.lastChat < 3000)
+        return;
+
+      p.lastChat = Date.now();
+
+      // Telefon numarası ve bağlantıları gösterme.
+
+      if (
+        /\d{7,}/.test(text) ||
+        /(?:\d[\s()+-]*){7,}/.test(text) ||
+        /https?:|www\.|@\w+/i.test(text)
+      ) return;
+
+      // Temel uygunsuz içerik filtresi.
+
+      if (
+        /\b(seks|porno|sikis|amk|orospu|siktir|yarrak|amcik)\b/i.test(t)
+      ) return;
+
+      // Yalnızca eşleşmeye onay verenlerin
+      // yorumları yayın ekranında gösterilir.
+
+      if (!p.joined) return;
+
+      io.emit("chat",{
+        name:p.name,
+        text
+      });
 
     });
 
-    c.on("like",d => {
+    c.on("like",d=>{
 
       if (connection !== c) return;
 
@@ -479,7 +415,7 @@ async function connect() {
 
       if (!p ||
           !Number.isFinite(n) ||
-          n <= 0) {
+          n<=0) {
 
         console.log("LIKE_FORMAT",{
           likeCount:d.likeCount,
@@ -490,13 +426,17 @@ async function connect() {
         return;
       }
 
-      attack(p,n,"like","❤️");
+      p.likes += n;
 
-      console.log("LIKE",p.name,n);
+      totalLikes += n;
+
+      io.emit("hearts",{
+        count:Math.min(n,25)
+      });
 
     });
 
-    c.on("follow",d => {
+    c.on("follow",d=>{
 
       if (connection !== c) return;
 
@@ -506,42 +446,20 @@ async function connect() {
 
       p.followed = true;
 
-      attack(p,50,"power","⭐");
-
-      notice(p.name+" takip etti!");
+      notice(
+        p.name+" ailemize katıldı!"
+      );
 
       voice(
-        "Yeni bir savaşçı! " +
-        p.name +
-        ", takibin için teşekkürler!",
+        p.name+
+        ", takibin için teşekkür ederim. "+
+        "Aramıza hoş geldin.",
         2
       );
 
     });
 
-    c.on("share",d => {
-
-      if (connection !== c) return;
-
-      const p = person(d);
-
-      if (!p || p.shared) return;
-
-      p.shared = true;
-
-      attack(p,100,"power","⚡");
-
-      notice(p.name+" yayını paylaştı!");
-
-      voice(
-        p.name +
-        ", desteğin için teşekkürler!",
-        1
-      );
-
-    });
-
-    c.on("gift",d => {
+    c.on("gift",d=>{
 
       if (connection !== c) return;
 
@@ -562,69 +480,57 @@ async function connect() {
         1,Number(d.repeatCount)||1
       );
 
-      const damage = g.damage * count;
+      p.gifts += count;
 
-      notice(
-        p.name+" • "+g.name+
-        " × "+count
+      totalGifts += count;
+
+      lastGift = {
+        name:p.name,
+        gift:g.name,
+        icon:g.icon,
+        effect:g.effect,
+        count
+      };
+
+      io.emit("gift",lastGift);
+
+      voice(
+        p.name+
+        "... Güzel hediyen için çok teşekkür ederim.",
+        3
       );
 
-      if (p.team) {
-
-        voice(
-          p.name+"! "+g.speech+
-          " "+teamName(p.team)+
-          " takımına destek!",
-          3
-        );
-
-      } else {
-
-        voice(
-          p.name+
-          ", hediyen için teşekkürler! "+
-          "Takımını seçmek için bir veya iki yaz!",
-          3
-        );
-
-      }
-
-      attack(
-        p,damage,g.type,g.icon,g.name
-      );
-
-      console.log(
-        "GIFT",p.name,g.name,damage
-      );
+      broadcast();
 
     });
 
-    c.on("disconnected",() => {
+    c.on("disconnected",()=>{
 
       if (connection !== c) return;
 
       online = false;
-      dirty = true;
+
+      broadcast();
 
       retry();
 
     });
 
-    c.on("error",e => {
+    c.on("error",e=>{
       console.log(String(e));
     });
 
     await c.connect();
 
     online = true;
-    dirty = true;
 
-    console.log("TikTok aktif:",USERNAME);
+    broadcast();
+
+    console.log("TikTok aktif:",username);
 
   } catch(e) {
 
     online = false;
-    dirty = true;
 
     console.log(String(e));
 
@@ -635,10 +541,13 @@ async function connect() {
     connecting = false;
 
   }
+
 }
 
-io.on("connection",socket => {
+io.on("connection",socket=>{
+
   socket.emit("state",state());
+
 });
 
 server.listen(
