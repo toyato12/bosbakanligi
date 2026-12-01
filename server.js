@@ -22,19 +22,16 @@ const username =
 const questions = [
   "Aşk mı, tutku mu?",
   "İlk görüşte aşka inanıyor musun?",
-  "Şu anda hayatında biri var mı?",
-  "Eski sevgilin yazsa cevap verir misin?",
   "İlk adımı kim atmalı?",
+  "Eski sevgilin yazsa cevap verir misin?",
+  "Romantik mi, eğlenceli mi?",
   "Kıskanç biri misin?",
   "Bir insanda ilk neye dikkat edersin?",
-  "Uzak mesafe ilişkisi yürür mü?",
-  "Aşk için şehir değiştirir misin?",
-  "Romantik mi, eğlenceli mi?",
-  "Seni en çok hangi davranış etkiler?",
   "Güven mi, heyecan mı?",
-  "Gece sohbeti mi, gündüz buluşması mı?",
+  "Uzak mesafe ilişkisi yürür mü?",
   "Sence gerçek aşk var mı?",
-  "İdeal ilk buluşman nasıl olur?"
+  "İdeal ilk buluşman nasıl olur?",
+  "Aşk için şehir değiştirir misin?"
 ];
 
 const users = new Map();
@@ -53,23 +50,22 @@ let totalGifts = 0;
 let currentMatch = null;
 let lastGift = null;
 
-function normalize(text) {
-  return String(text)
+function normalize(t) {
+  return String(t || "")
     .toLocaleLowerCase("tr")
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g,"")
-    .replace(/ı/g,"i")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/ı/g, "i")
     .trim();
 }
 
-function clean(text,max=100) {
-  return String(text || "")
-    .replace(/[\u0000-\u001f]/g,"")
-    .slice(0,max);
+function clean(t, max = 100) {
+  return String(t || "")
+    .replace(/[\u0000-\u001f]/g, "")
+    .slice(0, max);
 }
 
 function person(d) {
-
   const u = d.user || {};
 
   const id = String(
@@ -84,95 +80,91 @@ function person(d) {
   if (!id) return null;
 
   if (!users.has(id)) {
-
-    users.set(id,{
+    users.set(id, {
       id,
-      name:clean(
+      name: clean(
         d.nickname ||
         u.nickname ||
         d.uniqueId ||
         u.uniqueId ||
-        "Misafir",35
+        "Misafir", 35
       ),
-      joined:false,
-      likes:0,
-      gifts:0,
-      followed:false,
-      lastChat:0,
-      lastActive:Date.now()
+      joined: false,
+      diamonds: 0,
+      gifts: 0,
+      followed: false,
+      lastChat: 0,
+      lastActive: Date.now()
     });
-
   }
 
   const p = users.get(id);
-
   p.lastActive = Date.now();
 
   return p;
 }
 
-function voice(text,priority=1) {
-
-  io.emit("voice",{
-    text:clean(text,220),
+function voice(text, priority = 1) {
+  io.emit("voice", {
+    text: clean(text, 220),
     priority
   });
-
 }
 
 function notice(text) {
-  io.emit("notice",clean(text,150));
+  io.emit("notice", clean(text, 150));
 }
 
 function eligible() {
-
   return [...users.values()].filter(p =>
     p.joined &&
-    Date.now()-p.lastActive < 600000
+    Date.now() - p.lastActive < 600000
   );
-
 }
 
 function state() {
 
+  const supporters = [...users.values()]
+    .filter(p => p.diamonds > 0)
+    .sort((a,b) => b.diamonds-a.diamonds)
+    .slice(0,3)
+    .map(p => ({
+      name: p.name,
+      diamonds: p.diamonds,
+      gifts: p.gifts
+    }));
+
   return {
     online,
-    question:questions[questionIndex],
+    question: questions[questionIndex],
     questionEnd,
     matchEnd,
-    now:Date.now(),
-    participants:eligible().length,
+    now: Date.now(),
+    participants: eligible().length,
     totalLikes,
     totalGifts,
     currentMatch,
-    lastGift
+    lastGift,
+    supporters
   };
-
 }
 
 function broadcast() {
-  io.emit("state",state());
+  io.emit("state", state());
 }
 
 function nextQuestion() {
 
   questionIndex =
-    (questionIndex+1)%questions.length;
+    (questionIndex + 1) % questions.length;
 
-  questionEnd = Date.now()+30000;
-
-  io.emit("question",{
-    text:questions[questionIndex]
-  });
+  questionEnd = Date.now() + 30000;
 
   if (online) {
-
     voice(
-      "Gecenin yeni sorusu... "+
-      questions[questionIndex],
-      1
+      "Gecenin yeni sorusu... " +
+      questions[questionIndex], 1
     );
-
   }
 
   broadcast();
@@ -180,20 +172,13 @@ function nextQuestion() {
 
 function matchPeople() {
 
-  matchEnd = Date.now()+60000;
+  matchEnd = Date.now() + 60000;
 
   const pool = eligible();
 
   if (pool.length < 2) {
-
     currentMatch = null;
-
-    notice(
-      "Eşleşme için en az iki gönüllü yetişkin bekleniyor."
-    );
-
     broadcast();
-
     return;
   }
 
@@ -206,52 +191,47 @@ function matchPeople() {
   ];
 
   currentMatch = {
-    first:a.name,
-    second:b.name,
-    score:Math.floor(Math.random()*41)+60,
-    time:Date.now()
+    ids: [a.id,b.id],
+    first: a.name,
+    second: b.name,
+    score: Math.floor(Math.random()*41)+60,
+    time: Date.now()
   };
-
-  // Her yeni eşleşme için yeniden onay gerekir.
 
   a.joined = false;
   b.joined = false;
 
-  io.emit("match",currentMatch);
+  io.emit("match", currentMatch);
 
   voice(
-    "Ve gecenin yeni eşleşmesi geliyor... "+
-    a.name+" ve "+b.name+
-    ". Bakalım sohbetleri nasıl ilerleyecek?",
-    2
+    "Gecenin yeni eşleşmesi... " +
+    a.name + " ve " + b.name +
+    ". Keyifli sohbetler dilerim.", 2
   );
 
   broadcast();
 }
 
-setInterval(()=>{
+setInterval(() => {
 
-  const now = Date.now();
-
-  if (now >= questionEnd)
+  if (Date.now() >= questionEnd)
     nextQuestion();
 
-  if (now >= matchEnd)
+  if (Date.now() >= matchEnd)
     matchPeople();
 
 },1000);
 
 setInterval(broadcast,3000);
 
-setInterval(()=>{
+setInterval(() => {
 
   if (!online) return;
 
   voice(
-    "Geceye hoş geldiniz... "+
-    "On sekiz yaşından büyükseniz, "+
-    "eşleşmeye katılmak için yorumlara katıl yazabilirsiniz.",
-    1
+    "Geceye hoş geldiniz... " +
+    "On sekiz yaş ve üzerindeyseniz, " +
+    "eşleşmeye ücretsiz katılabilirsiniz.", 1
   );
 
 },120000);
@@ -261,32 +241,81 @@ function giftInfo(d) {
   const name = clean(
     d.giftName ||
     d.giftDetails?.giftName ||
-    "Hediye",40
+    d.gift?.name ||
+    "Hediye", 50
   );
 
   const g = normalize(name);
 
+  if (/universe|evren/.test(g))
+    return {
+      name, icon:"🪐", effect:"universe",
+      speech:"Bu gece unutulmaz bir an yaşıyoruz."
+    };
+
   if (/lion|aslan/.test(g))
-    return {name,icon:"👑",effect:"royal"};
+    return {
+      name, icon:"🦁", effect:"royal",
+      speech:"Gecenin yıldızı aramızda."
+    };
+
+  if (/sports car|sport car|spor araba/.test(g))
+    return {
+      name, icon:"🏎️", effect:"vip",
+      speech:"Muhteşem bir VIP gösterisi."
+    };
+
+  if (/rocket|roket/.test(g))
+    return {
+      name, icon:"🚀", effect:"rocket",
+      speech:"Bu gece yıldızlara ulaşıyoruz."
+    };
 
   if (/galaxy|galaksi/.test(g))
-    return {name,icon:"🌌",effect:"galaxy"};
+    return {
+      name, icon:"🌌", effect:"galaxy",
+      speech:"Bu gece yıldızlar senin için parlıyor."
+    };
+
+  if (/diamond|elmas/.test(g))
+    return {
+      name, icon:"💎", effect:"diamond",
+      speech:"Işıltılı bir destek."
+    };
+
+  if (/bouquet|buket/.test(g))
+    return {
+      name, icon:"💐", effect:"rose",
+      speech:"Ne güzel bir sürpriz."
+    };
+
+  if (/bear|ayicik/.test(g))
+    return {
+      name, icon:"🧸", effect:"heart",
+      speech:"Çok güzel bir hediye."
+    };
 
   if (/rose|gul/.test(g))
-    return {name,icon:"🌹",effect:"rose"};
+    return {
+      name, icon:"🌹", effect:"rose",
+      speech:"Bu güzel gül için teşekkür ederim."
+    };
 
   if (/heart|kalp/.test(g))
-    return {name,icon:"❤️",effect:"heart"};
+    return {
+      name, icon:"❤️", effect:"heart",
+      speech:"Güzel desteğin için teşekkür ederim."
+    };
 
-  return {name,icon:"💝",effect:"heart"};
+  return {
+    name, icon:"🎁", effect:"heart",
+    speech:"Güzel hediyen için teşekkür ederim."
+  };
 }
 
 function retry() {
-
   clearTimeout(retryTimer);
-
   retryTimer = setTimeout(connect,15000);
-
 }
 
 async function connect() {
@@ -307,41 +336,25 @@ async function connect() {
 
     connection = c;
 
-    c.on("chat",d=>{
+    c.on("chat",d => {
 
       if (connection !== c) return;
 
       const p = person(d);
-
       if (!p) return;
 
-      const text = clean(
-        d.comment || d.content || "",120
+      const t = normalize(
+        d.comment || d.content || ""
       );
 
-      const t = normalize(text);
-
-      if (t === "ayril" ||
-          t === "iptal" ||
-          t === "cik") {
+      if (["ayril","iptal","cik"].includes(t)) {
 
         p.joined = false;
 
-        notice(p.name+" eşleşmeden ayrıldı.");
+        if (currentMatch?.ids.includes(p.id))
+          currentMatch = null;
 
         broadcast();
-
-        return;
-      }
-
-      if (t === "katil" ||
-          t === "esles") {
-
-        notice(
-          p.name+
-          ", yetişkinsen ve eşleşmeyi kabul ediyorsan 18+ KATIL yaz."
-        );
-
         return;
       }
 
@@ -352,59 +365,50 @@ async function connect() {
         p.joined = true;
 
         notice(
-          p.name+
-          " eşleşme listesine katıldı."
-        );
-
-        voice(
-          p.name+
-          ", geceye hoş geldin.",
-          1
+          p.name + " eşleşme listesine katıldı."
         );
 
         broadcast();
+        return;
+      }
+
+      if (t === "katil" || t === "esles") {
+
+        notice(
+          "18 yaş ve üzerindeysen 18+ KATIL yaz."
+        );
 
         return;
       }
 
-      // Yorumların ekrana yansımasını sınırla.
+      // Serbest yorumları otomatik yayınlama.
+      // Yalnızca önceden belirlenmiş güvenli
+      // cevapları ekrana yansıt.
+
+      const allowed = [
+        "ask","tutku","evet","hayir",
+        "guven","heyecan","romantik",
+        "eglenceli","bilmiyorum",
+        "ikisi de","❤️","💗"
+      ];
+
+      if (!allowed.includes(t)) return;
 
       if (Date.now()-p.lastChat < 3000)
         return;
 
       p.lastChat = Date.now();
 
-      // Telefon numarası ve bağlantıları gösterme.
-
-      if (
-        /\d{7,}/.test(text) ||
-        /(?:\d[\s()+-]*){7,}/.test(text) ||
-        /https?:|www\.|@\w+/i.test(text)
-      ) return;
-
-      // Temel uygunsuz içerik filtresi.
-
-      if (
-        /\b(seks|porno|sikis|amk|orospu|siktir|yarrak|amcik)\b/i.test(t)
-      ) return;
-
-      // Yalnızca eşleşmeye onay verenlerin
-      // yorumları yayın ekranında gösterilir.
-
-      if (!p.joined) return;
-
       io.emit("chat",{
         name:p.name,
-        text
+        text:clean(d.comment || d.content,40)
       });
 
     });
 
-    c.on("like",d=>{
+    c.on("like",d => {
 
       if (connection !== c) return;
-
-      const p = person(d);
 
       const n = Number(
         d.likeCount ??
@@ -413,20 +417,8 @@ async function connect() {
         d.data?.likeCount
       );
 
-      if (!p ||
-          !Number.isFinite(n) ||
-          n<=0) {
-
-        console.log("LIKE_FORMAT",{
-          likeCount:d.likeCount,
-          count:d.count,
-          totalLikeCount:d.totalLikeCount
-        });
-
+      if (!Number.isFinite(n) || n <= 0)
         return;
-      }
-
-      p.likes += n;
 
       totalLikes += n;
 
@@ -436,7 +428,7 @@ async function connect() {
 
     });
 
-    c.on("follow",d=>{
+    c.on("follow",d => {
 
       if (connection !== c) return;
 
@@ -446,32 +438,29 @@ async function connect() {
 
       p.followed = true;
 
-      notice(
-        p.name+" ailemize katıldı!"
-      );
+      notice(p.name+" aramıza katıldı!");
 
       voice(
-        p.name+
-        ", takibin için teşekkür ederim. "+
-        "Aramıza hoş geldin.",
-        2
+        p.name +
+        ", takibin için teşekkür ederim. " +
+        "Geceye hoş geldin.", 2
       );
 
     });
 
-    c.on("gift",d=>{
+    c.on("gift",d => {
 
       if (connection !== c) return;
 
       if (
         Number(
           d.giftType ??
-          d.giftDetails?.giftType
+          d.giftDetails?.giftType ??
+          d.gift?.type
         ) === 1 && !d.repeatEnd
       ) return;
 
       const p = person(d);
-
       if (!p) return;
 
       const g = giftInfo(d);
@@ -480,50 +469,71 @@ async function connect() {
         1,Number(d.repeatCount)||1
       );
 
+      const unit = Math.max(
+        0,
+        Number(
+          d.diamondCount ??
+          d.giftDetails?.diamondCount ??
+          d.gift?.diamondCount
+        ) || 0
+      );
+
+      const diamonds = unit*count;
+
       p.gifts += count;
+      p.diamonds += diamonds;
 
       totalGifts += count;
+
+      const big =
+        diamonds >= 1000 ||
+        ["universe","royal","vip",
+         "rocket","galaxy"].includes(g.effect);
 
       lastGift = {
         name:p.name,
         gift:g.name,
         icon:g.icon,
         effect:g.effect,
-        count
+        count,
+        diamonds,
+        big
       };
 
       io.emit("gift",lastGift);
 
       voice(
-        p.name+
-        "... Güzel hediyen için çok teşekkür ederim.",
-        3
+        p.name + "... " +
+        g.speech +
+        (big
+          ? " Bu muhteşem hediyen için çok teşekkür ederim."
+          : ""),
+        big ? 3 : 2
       );
+
+      console.log("GIFT",lastGift);
 
       broadcast();
 
     });
 
-    c.on("disconnected",()=>{
+    c.on("disconnected",() => {
 
       if (connection !== c) return;
 
       online = false;
-
       broadcast();
-
       retry();
 
     });
 
-    c.on("error",e=>{
+    c.on("error",e => {
       console.log(String(e));
     });
 
     await c.connect();
 
     online = true;
-
     broadcast();
 
     console.log("TikTok aktif:",username);
@@ -531,9 +541,7 @@ async function connect() {
   } catch(e) {
 
     online = false;
-
     console.log(String(e));
-
     retry();
 
   } finally {
@@ -541,13 +549,10 @@ async function connect() {
     connecting = false;
 
   }
-
 }
 
-io.on("connection",socket=>{
-
+io.on("connection",socket => {
   socket.emit("state",state());
-
 });
 
 server.listen(
