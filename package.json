@@ -1,6 +1,6 @@
 {
-  "name": "kader-live",
-  "version": "1.0.0",
+  "name": "kaderin-fisiltisi-v2",
+  "version": "2.0.0",
   "scripts": {
     "start": "node server.js"
   },
