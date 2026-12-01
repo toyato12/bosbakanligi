@@ -3,299 +3,177 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Memleket Savaşları V2</title>
+<meta name="viewport"
+content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+<title>Arena Savaşları V1</title>
+
 <script src="/socket.io/socket.io.js"></script>
 
 <style>
+
 *{box-sizing:border-box}
+
 html,body{
 margin:0;
 width:100%;
 height:100%;
 overflow:hidden;
-background:#050912;
+background:#05070d;
 color:white;
 font-family:Arial,sans-serif;
 }
 
 #screen{
 position:fixed;
-width:1600px;
-height:900px;
+width:720px;
+height:1280px;
 left:50%;
 top:50%;
-transform:translate(-50%,-50%);
 transform-origin:center;
 overflow:hidden;
-background:radial-gradient(ellipse at center,#233d55,#070d18 80%);
-}
-
-#background{
-position:absolute;
-inset:0;
-pointer-events:none;
-background:repeating-linear-gradient(115deg,transparent 0px,transparent 100px,#ffffff03 101px,#ffffff03 102px);
-animation:backgroundMove 20s linear infinite;
+background:#080c16;
 }
 
 #stage{
 position:relative;
 height:100%;
-padding:24px 32px;
+padding:28px 25px;
 display:grid;
-grid-template-rows:85px minmax(0,1fr) 58px 100px;
-gap:12px;
+grid-template-rows:100px 110px minmax(0,1fr) 65px 125px 180px 55px;
+gap:10px;
+}
+
+#background{
+position:absolute;
+inset:0;
+background:
+radial-gradient(ellipse at 0% 40%,#a5191944,transparent 55%),
+radial-gradient(ellipse at 100% 40%,#1262d044,transparent 55%),
+linear-gradient(#070c17,#172337,#080c16);
 }
 
 header{
-display:flex;
-align-items:center;
-justify-content:space-between;
-border-bottom:2px solid #b99a5544;
+text-align:center;
 }
 
 h1{
-font-size:42px;
-letter-spacing:2px;
 margin:0;
-color:#ffda83;
-text-shadow:0 0 30px #ffb83b66;
+font-size:40px;
+letter-spacing:3px;
+color:#ffe19a;
+text-shadow:0 0 22px #ffac3866;
 }
 
 .subtitle{
-font-size:17px;
-color:#a9bed5;
-letter-spacing:4px;
+font-size:18px;
+color:#c2d1e4;
+letter-spacing:3px;
 margin-top:6px;
 }
 
-.timer{
-background:#101b2b;
-border:1px solid #e5bd6c;
-border-radius:12px;
-padding:8px 28px;
-text-align:center;
-}
-
-.timer small{
-font-size:13px;
-color:#b9cde2;
-}
-
 #clock{
-font-size:40px;
+font-size:29px;
 font-weight:900;
-color:#ffda83;
-font-variant-numeric:tabular-nums;
+color:#ffdf8c;
+margin-top:8px;
 }
 
-.daily{
-text-align:center;
-}
-
-.daily small{
-display:block;
-color:#9db5cf;
-font-size:14px;
-margin-bottom:5px;
-}
-
-#daily{
-color:#ffda83;
-font-size:22px;
-}
-
-main{
+.health{
 display:grid;
-grid-template-columns:minmax(0,1fr) 325px;
-gap:14px;
-min-height:0;
+grid-template-columns:1fr 1fr;
+gap:18px;
 }
 
-.mapPanel,.rankPanel{
-background:#0e1928e8;
-border:1px solid #607d9c66;
-border-radius:14px;
+.teamBox{
 padding:12px;
-min-height:0;
+border-radius:14px;
+background:#101927;
+}
+
+.redBox{
+border:2px solid #ff4949;
+box-shadow:0 0 22px #ff303033;
+}
+
+.blueBox{
+border:2px solid #429cff;
+box-shadow:0 0 22px #308aff33;
+}
+
+.teamName{
+font-size:24px;
+font-weight:900;
+}
+
+.redText{color:#ff6464}
+.blueText{color:#68b7ff}
+
+.hpTrack{
+height:20px;
+background:#050910;
+border-radius:6px;
 overflow:hidden;
+margin:9px 0;
 }
 
-.mapPanel{
-display:flex;
-flex-direction:column;
-}
-
-.panelTitle{
-display:flex;
-justify-content:space-between;
-align-items:center;
-font-size:18px;
-font-weight:bold;
-color:#ffda83;
-margin-bottom:10px;
-}
-
-#map{
-flex:1;
-min-height:0;
-display:grid;
-grid-template-columns:repeat(9,minmax(0,1fr));
-grid-template-rows:repeat(9,minmax(0,1fr));
-gap:5px;
-}
-
-.city{
-position:relative;
-display:flex;
-align-items:center;
-justify-content:center;
-flex-direction:column;
-min-width:0;
-min-height:0;
-padding:3px;
-background:linear-gradient(145deg,#20364b,#152435);
-border:1px solid #52718c66;
-border-radius:7px;
-transition:background .4s;
-}
-
-.plate{
-font-size:11px;
-line-height:12px;
-color:#9bb5cf;
-}
-
-.cityName{
-font-size:14px;
-line-height:15px;
-font-weight:bold;
-text-align:center;
-width:100%;
-white-space:normal;
-overflow-wrap:anywhere;
-}
-
-.cityScore{
-font-size:13px;
-line-height:15px;
-font-weight:bold;
-color:#ffda83;
-}
-
-.city.active{
-background:linear-gradient(135deg,#17664b,#124335);
-border-color:#48e99a;
-}
-
-.city.first{
-background:linear-gradient(135deg,#bb872e,#6a4516);
-border:2px solid #ffe3a1;
-box-shadow:0 0 18px #ffcf6855;
-animation:glow 1.5s infinite alternate;
-}
-
-.city.second{
-background:linear-gradient(135deg,#64788c,#34465a);
-border-color:#d7e4f2;
-}
-
-.city.third{
-background:linear-gradient(135deg,#9b5931,#58361e);
-border-color:#dca274;
-}
-
-.city.hit{
-animation:hit .7s ease;
-}
-
-.rankPanel{
-display:flex;
-flex-direction:column;
-gap:8px;
-}
-
-.rankTitle{
-font-size:17px;
-font-weight:bold;
-color:#ffda83;
-}
-
-.rankRow{
-display:grid;
-grid-template-columns:28px minmax(0,1fr) auto;
-align-items:center;
-gap:5px;
-font-size:15px;
-margin-bottom:6px;
-}
-
-.rankName{
-font-weight:bold;
-overflow-wrap:anywhere;
-}
-
-.rankScore{
-font-weight:bold;
-color:#ffda83;
-}
-
-.track{
-grid-column:2/-1;
-height:5px;
-background:#26384e;
-border-radius:5px;
-overflow:hidden;
-}
-
-.track i{
-display:block;
+.hpFill{
 height:100%;
-background:linear-gradient(90deg,#3485c7,#ffd36f);
-transition:width .5s;
+width:100%;
+transition:width .35s;
 }
 
-.line{
-height:1px;
-background:#7189a144;
-margin:4px 0;
+#redHp{
+background:linear-gradient(90deg,#aa1515,#ff6464);
 }
 
-.player{
+#blueHp{
+background:linear-gradient(90deg,#1552bb,#55c7ff);
+}
+
+.teamInfo{
 display:flex;
 justify-content:space-between;
-align-items:center;
-gap:8px;
-font-size:13px;
-padding:5px 0;
-}
-
-.player span{
-min-width:0;
-overflow:hidden;
-text-overflow:ellipsis;
-white-space:nowrap;
-}
-
-.player b{
-color:#ffda83;
-white-space:nowrap;
-}
-
-.empty{
-font-size:14px;
-color:#8da6c1;
-padding:8px 0;
-}
-
-#lastGift{
-background:#243449;
-border-radius:8px;
-padding:10px;
 font-size:15px;
-line-height:1.4;
-overflow-wrap:anywhere;
+color:#dce7f5;
+}
+
+#arena{
+position:relative;
+overflow:hidden;
+border-radius:20px;
+border:1px solid #e7bd6355;
+background:
+radial-gradient(ellipse at 50% 90%,#e6c48222,transparent 60%),
+linear-gradient(90deg,#5c151555,#101724,#154e7855);
+}
+
+#battleCanvas{
+width:100%;
+height:100%;
+display:block;
+}
+
+#vs{
+position:absolute;
+left:50%;
+top:8%;
+transform:translateX(-50%);
+font-size:60px;
+font-weight:900;
+font-style:italic;
+color:#ffe1a1;
+text-shadow:0 0 30px #ffbd4b;
+}
+
+.arenaText{
+position:absolute;
+bottom:15px;
+width:100%;
+text-align:center;
+font-size:22px;
+font-weight:900;
+color:#ffdf92;
 }
 
 #notice{
@@ -303,24 +181,51 @@ display:flex;
 align-items:center;
 justify-content:center;
 text-align:center;
-font-size:24px;
+background:#172338;
+border:1px solid #d4ad5b88;
+border-radius:12px;
+padding:10px;
+font-size:22px;
 font-weight:bold;
-color:#ffda83;
-background:linear-gradient(90deg,#17273b,#30465f,#17273b);
-border:1px solid #d4b36888;
-border-radius:10px;
-padding:8px;
+color:#ffe09b;
+overflow-wrap:anywhere;
 }
 
-footer{
+.join{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:12px;
+}
+
+.joinCard{
 display:flex;
 flex-direction:column;
-gap:8px;
+align-items:center;
+justify-content:center;
+border-radius:14px;
+font-size:18px;
+font-weight:bold;
+}
+
+.joinCard b{
+font-size:29px;
+margin:7px;
+}
+
+.joinRed{
+background:linear-gradient(145deg,#951d27,#4b101a);
+border:2px solid #ff5353;
+}
+
+.joinBlue{
+background:linear-gradient(145deg,#174da1,#102a56);
+border:2px solid #4da6ff;
 }
 
 .gifts{
 display:grid;
-grid-template-columns:repeat(6,1fr);
+grid-template-columns:repeat(3,1fr);
+grid-template-rows:1fr 1fr;
 gap:8px;
 }
 
@@ -328,87 +233,81 @@ gap:8px;
 display:flex;
 align-items:center;
 justify-content:center;
-gap:10px;
-background:#14243a;
-border:1px solid #5d789966;
-border-radius:9px;
-padding:8px;
+gap:9px;
+border:1px solid #60718d66;
+border-radius:10px;
+background:#142035;
 }
 
-.emoji{
-font-size:30px;
+.gift span{
+font-size:33px;
 }
 
 .gift b{
 display:block;
-font-size:15px;
+font-size:17px;
 }
 
 .gift small{
 display:block;
-color:#ffda83;
 font-size:15px;
-margin-top:3px;
+color:#ffdf92;
+margin-top:4px;
 }
 
-.bottom{
-display:flex;
-align-items:center;
-justify-content:space-between;
-font-size:14px;
-color:#b5cbe1;
+footer{
+text-align:center;
+font-size:15px;
+color:#b9cce2;
 }
 
 #hint{
-color:#ffda83;
 font-size:21px;
-font-weight:900;
-text-align:center;
-flex:1;
+font-weight:bold;
+color:#ffdf92;
+margin-bottom:5px;
 }
 
-#giftEffect{
+#attackBanner{
 position:absolute;
-z-index:20;
 left:50%;
-top:42%;
+top:35%;
 transform:translate(-50%,-50%);
-width:700px;
-padding:28px;
+width:85%;
+padding:18px;
+background:#0a1121ee;
 border:2px solid #ffda83;
-border-radius:20px;
-background:#101b2bf5;
-box-shadow:0 0 80px #ffc65c66;
+border-radius:18px;
 text-align:center;
+z-index:20;
 display:none;
 pointer-events:none;
 }
 
-#giftEffect.show{
+#attackBanner.show{
 display:block;
-animation:giftIn .5s ease;
+animation:pop .3s ease;
 }
 
-#giftIcon{
-font-size:85px;
+#attackIcon{
+font-size:65px;
 }
 
-#giftName{
-font-size:30px;
+#attackName{
+font-size:25px;
 font-weight:bold;
-color:#ffda83;
 overflow-wrap:anywhere;
 }
 
-#giftPoints{
-font-size:48px;
+#attackDamage{
+font-size:43px;
 font-weight:900;
-color:#66ffa6;
-margin:12px 0;
+color:#ffe08a;
+margin:8px;
 }
 
-#giftCity{
-font-size:22px;
+#attackType{
+font-size:21px;
 }
 
 #champion{
@@ -420,93 +319,56 @@ align-items:center;
 justify-content:center;
 flex-direction:column;
 text-align:center;
-background:radial-gradient(circle,#765321,#080d17 75%);
+background:radial-gradient(circle,#705021,#080c16);
 }
 
 #champion.show{
 display:flex;
-animation:appear .5s ease;
+animation:fade .5s;
 }
 
 .trophy{
 font-size:140px;
-animation:float 1.5s infinite alternate;
-}
-
-.championTitle{
-font-size:35px;
-letter-spacing:5px;
-color:#ffda83;
+animation:float 1s infinite alternate;
 }
 
 #championName{
-font-size:72px;
+font-size:58px;
 font-weight:900;
-color:#ffe5a1;
-text-shadow:0 0 35px #ffbc46;
-max-width:95%;
-overflow-wrap:anywhere;
+color:#ffdf8a;
+margin:20px;
 }
 
-#championScore{
-font-size:36px;
-margin:15px;
-}
-
-#leaderBanner{
-position:absolute;
-z-index:15;
-top:120px;
-left:50%;
-transform:translateX(-50%);
-padding:16px 40px;
-border:2px solid #ffda83;
-border-radius:12px;
-background:#152238f5;
+#champion p{
 font-size:25px;
-font-weight:bold;
-color:#ffda83;
-display:none;
-}
-
-#leaderBanner.show{
-display:block;
-animation:appear .4s;
-}
-
-.particle{
-position:absolute;
-z-index:50;
-pointer-events:none;
-animation:particle 2.2s forwards;
 }
 
 #start{
 position:absolute;
-bottom:12px;
-right:12px;
-z-index:60;
+bottom:15px;
+right:15px;
+z-index:50;
 }
 
 button{
-border:0;
-border-radius:8px;
-padding:13px 20px;
 background:#ffda83;
-color:#111c2d;
-font-size:16px;
+border:0;
+border-radius:10px;
+padding:15px 22px;
+font-size:19px;
 font-weight:bold;
+color:#121c2c;
 cursor:pointer;
 }
 
 #panel{
 position:absolute;
 inset:0;
+background:#070c17f5;
 z-index:99;
 display:none;
 align-items:center;
 justify-content:center;
-background:#050912f5;
 }
 
 #panel.show{
@@ -514,52 +376,32 @@ display:flex;
 }
 
 #panel section{
-width:650px;
+width:90%;
 padding:30px;
 border:1px solid #ffda83;
 border-radius:15px;
-background:#142338;
+background:#142035;
 text-align:center;
 }
 
 #panel button{
-margin:6px;
+margin:8px;
 }
 
-#rotate{
-display:none;
-position:fixed;
-bottom:10%;
-width:100%;
+#topSupport{
+position:absolute;
+left:10px;
+right:10px;
+top:90px;
+font-size:17px;
 text-align:center;
-color:#ffda83;
+color:#ffe0a0;
 }
 
-@media(orientation:portrait){
-#rotate{display:block}
-}
-
-@keyframes glow{
-to{filter:brightness(1.25)}
-}
-
-@keyframes hit{
-50%{background:#dba944;filter:brightness(1.5)}
-}
-
-@keyframes appear{
-from{opacity:0}
-to{opacity:1}
-}
-
-@keyframes float{
-to{transform:translateY(-15px)}
-}
-
-@keyframes giftIn{
+@keyframes pop{
 from{
 opacity:0;
-transform:translate(-50%,-50%) scale(.6);
+transform:translate(-50%,-50%) scale(.65);
 }
 to{
 opacity:1;
@@ -567,13 +409,13 @@ transform:translate(-50%,-50%) scale(1);
 }
 }
 
-@keyframes particle{
-0%{opacity:1;transform:translateY(0)}
-100%{opacity:0;transform:translateY(-350px) rotate(300deg)}
+@keyframes fade{
+from{opacity:0}
+to{opacity:1}
 }
 
-@keyframes backgroundMove{
-to{background-position:300px 0}
+@keyframes float{
+to{transform:translateY(-15px)}
 }
 
 </style>
@@ -589,128 +431,147 @@ to{background-position:300px 0}
 
 <header>
 
-<div>
-<h1 id="logo">🇹🇷 MEMLEKET SAVAŞLARI</h1>
-<div class="subtitle">81 İL • TEK ŞAMPİYON</div>
+<h1 id="logo">⚔ ARENA SAVAŞLARI</h1>
+
+<div class="subtitle">
+KIRMIZI VS MAVİ
 </div>
 
-<div class="daily">
-<small>GÜNÜN LİDERİ</small>
-<b id="daily">Henüz yok</b>
-</div>
-
-<div class="timer">
-<small id="round">1. TUR</small>
-<div id="clock">15:00</div>
-</div>
+<div id="clock">03:00</div>
 
 </header>
 
-<main>
+<div class="health">
 
-<div class="mapPanel">
+<div class="teamBox redBox">
 
-<div class="panelTitle">
-<span>⚔ TÜRKİYE ŞEHİR ARENASI</span>
-<span id="count">0 oyuncu</span>
+<div class="teamName redText">
+🔥 KIRMIZI
 </div>
 
-<div id="map"></div>
-
+<div class="hpTrack">
+<div class="hpFill" id="redHp"></div>
 </div>
 
-<div class="rankPanel">
-
-<div class="rankTitle">🏆 ŞEHİR SIRALAMASI</div>
-<div id="ranking"></div>
-
-<div class="line"></div>
-
-<div class="rankTitle">⭐ EN İYİ DESTEKÇİLER</div>
-<div id="players"></div>
-
-<div class="line"></div>
-
-<div class="rankTitle">🎁 SON HEDİYE</div>
-<div id="lastGift">Henüz hediye yok</div>
+<div class="teamInfo">
+<span id="redCount">0 oyuncu</span>
+<span id="redScore">0 güç</span>
+</div>
 
 </div>
 
-</main>
+<div class="teamBox blueBox">
+
+<div class="teamName blueText">
+❄️ MAVİ
+</div>
+
+<div class="hpTrack">
+<div class="hpFill" id="blueHp"></div>
+</div>
+
+<div class="teamInfo">
+<span id="blueCount">0 oyuncu</span>
+<span id="blueScore">0 güç</span>
+</div>
+
+</div>
+
+</div>
+
+<div id="arena">
+
+<canvas id="battleCanvas"></canvas>
+
+<div id="vs">VS</div>
+
+<div id="topSupport">
+İlk savaşçı bekleniyor...
+</div>
+
+<div class="arenaText" id="arenaText">
+TAKIMINI SEÇ!
+</div>
+
+</div>
 
 <div id="notice">
-🚩 Şehrini yorumlara yaz ve takımına katıl!
+Yorumlara KIRMIZI veya MAVİ yaz!
 </div>
 
-<footer>
+<div class="join">
+
+<div class="joinCard joinRed">
+ATEŞ TAKIMI
+<b>🔴 KIRMIZI</b>
+YORUMA 1 YAZ
+</div>
+
+<div class="joinCard joinBlue">
+BUZ TAKIMI
+<b>🔵 MAVİ</b>
+YORUMA 2 YAZ
+</div>
+
+</div>
 
 <div class="gifts">
 
 <div class="gift">
-<span class="emoji">🌹</span>
-<div><b>Gül</b><small>+100</small></div>
+<span>🌹</span>
+<div><b>Gül</b><small>Kılıç</small></div>
 </div>
 
 <div class="gift">
-<span class="emoji">❤️</span>
-<div><b>Kalp</b><small>+500</small></div>
+<span>❤️</span>
+<div><b>Kalp</b><small>Güçlü darbe</small></div>
 </div>
 
 <div class="gift">
-<span class="emoji">🌷</span>
-<div><b>Lale</b><small>+1.000</small></div>
+<span>🌷</span>
+<div><b>Lale</b><small>Yıldırım</small></div>
 </div>
 
 <div class="gift">
-<span class="emoji">🍩</span>
-<div><b>Donut</b><small>+5.000</small></div>
+<span>🍩</span>
+<div><b>Donut</b><small>Ateş topu</small></div>
 </div>
 
 <div class="gift">
-<span class="emoji">🌌</span>
-<div><b>Galaksi</b><small>+50.000</small></div>
+<span>🌌</span>
+<div><b>Galaksi</b><small>Meteor</small></div>
 </div>
 
 <div class="gift">
-<span class="emoji">🦁</span>
-<div><b>Aslan</b><small>+250.000</small></div>
+<span>🦁</span>
+<div><b>Aslan</b><small>Ejderha</small></div>
 </div>
 
 </div>
 
-<div class="bottom">
+<footer>
 
-<span>❤️ 1 Beğeni = 1 Puan</span>
-
-<div id="hint">ŞEHRİNİ YORUMLARA YAZ!</div>
-
-<span>👤 Takip +50 • Paylaş +100</span>
-
+<div id="hint">
+❤️ BEĞENİLERİNLE TAKIMINI GÜÇLENDİR
 </div>
 
-<div style="font-size:11px;text-align:center;color:#8da6c1">
-Ücretsiz katılım • Puanlar yalnızca oyun içindir
-</div>
+Ücretsiz katılım • Oyun içi puanlar
 
 </footer>
 
 </div>
 
-<div id="leaderBanner"></div>
-
-<div id="giftEffect">
-<div id="giftIcon"></div>
-<div id="giftName"></div>
-<div id="giftPoints"></div>
-<div id="giftCity"></div>
+<div id="attackBanner">
+<div id="attackIcon"></div>
+<div id="attackName"></div>
+<div id="attackDamage"></div>
+<div id="attackType"></div>
 </div>
 
 <div id="champion">
 <div class="trophy">🏆</div>
-<div class="championTitle">TURUN ŞAMPİYONU</div>
 <div id="championName"></div>
-<div id="championScore"></div>
-<h2>Yeni mücadele başlıyor!</h2>
+<p>Yeni mücadele başlıyor!</p>
 </div>
 
 <button id="start" onclick="start()">
@@ -718,24 +579,35 @@ to{background-position:300px 0}
 </button>
 
 <div id="panel">
+
 <section>
 
-<h2>Memleket Savaşları V2</h2>
+<h2>Arena Savaşları V1</h2>
 
-<p id="status">Bağlantı bekleniyor...</p>
+<p id="status">Bağlantı bekleniyor</p>
 
-<button onclick="start()">Ses ve tam ekran</button>
+<button onclick="start()">
+Ses ve tam ekran
+</button>
 
-<button onclick="stopAudio()">Sesi kapat</button>
+<button onclick="stopAudio()">
+Sesi kapat
+</button>
 
-<button onclick="demo()">Animasyon testi</button>
+<button onclick="demo('red')">
+Kırmızı saldırı testi
+</button>
+
+<button onclick="demo('blue')">
+Mavi saldırı testi
+</button>
 
 <p>Müzik seviyesi</p>
 
 <input type="range"
 min="0" max=".6" step=".01"
-value=".25"
-oninput="volume=Number(this.value);duck()">
+value=".22"
+oninput="volume=+this.value;duck()">
 
 <br><br>
 
@@ -744,65 +616,32 @@ Yayına dön
 </button>
 
 </section>
-</div>
 
 </div>
 
-<div id="rotate">
-Telefonunu yatay konuma çevir.
 </div>
 
 <script>
 
 const $=id=>document.getElementById(id);
 
-const fmt=n=>Number(n||0).toLocaleString("tr-TR");
-
-const wait=ms=>new Promise(r=>setTimeout(r,ms));
-
-const cities=[
-"Adana","Adıyaman","Afyonkarahisar","Ağrı",
-"Amasya","Ankara","Antalya","Artvin",
-"Aydın","Balıkesir","Bilecik","Bingöl",
-"Bitlis","Bolu","Burdur","Bursa",
-"Çanakkale","Çankırı","Çorum","Denizli",
-"Diyarbakır","Edirne","Elazığ","Erzincan",
-"Erzurum","Eskişehir","Gaziantep","Giresun",
-"Gümüşhane","Hakkari","Hatay","Isparta",
-"Mersin","İstanbul","İzmir","Kars",
-"Kastamonu","Kayseri","Kırklareli","Kırşehir",
-"Kocaeli","Konya","Kütahya","Malatya",
-"Manisa","Kahramanmaraş","Mardin","Muğla",
-"Muş","Nevşehir","Niğde","Ordu",
-"Rize","Sakarya","Samsun","Siirt",
-"Sinop","Sivas","Tekirdağ","Tokat",
-"Trabzon","Tunceli","Şanlıurfa","Uşak",
-"Van","Yozgat","Zonguldak","Aksaray",
-"Bayburt","Karaman","Kırıkkale","Batman",
-"Şırnak","Bartın","Ardahan","Iğdır",
-"Yalova","Karabük","Kilis","Osmaniye","Düzce"
-];
-
-let endTime=Date.now()+900000;
-let offset=0;
-let oldScores=Array(81).fill(0);
-let lastLeader=null;
-let leaderTimer;
-let noticeTimer;
+const fmt=n=>Number(n||0)
+.toLocaleString("tr-TR");
 
 function fit(){
 
 const w=window.visualViewport?.width||innerWidth;
+
 const h=window.visualViewport?.height||innerHeight;
 
-const scale=Math.min(w/1600,h/900)*.98;
+const s=Math.min(w/720,h/1280)*.99;
 
 $("screen").style.transform=
-"translate(-50%,-50%) scale("+scale+")";
+"translate(-50%,-50%) scale("+s+")";
 
 }
 
-window.addEventListener("resize",fit);
+addEventListener("resize",fit);
 
 window.visualViewport?.addEventListener("resize",fit);
 
@@ -810,51 +649,601 @@ document.addEventListener("fullscreenchange",fit);
 
 fit();
 
-cities.forEach((name,i)=>{
-
-const city=document.createElement("div");
-
-city.className="city";
-city.id="city"+i;
-
-const plate=document.createElement("span");
-
-plate.className="plate";
-plate.textContent=String(i+1).padStart(2,"0");
-
-const label=document.createElement("span");
-
-label.className="cityName";
-label.textContent=name;
-
-if(name.length>12){
-label.style.fontSize="12px";
-}
-
-const score=document.createElement("span");
-
-score.className="cityScore";
-score.id="score"+i;
-score.textContent="0";
-
-city.append(plate,label,score);
-
-$("map").append(city);
-
-});
+let endTime=Date.now()+180000;
+let offset=0;
+let finishing=false;
 
 setInterval(()=>{
 
-const seconds=Math.max(
+const s=finishing?0:Math.max(
 0,Math.ceil((endTime-Date.now()-offset)/1000)
 );
 
 $("clock").textContent=
-String(Math.floor(seconds/60)).padStart(2,"0")
+String(Math.floor(s/60)).padStart(2,"0")
 +":"+
-String(seconds%60).padStart(2,"0");
+String(s%60).padStart(2,"0");
 
 },200);
+
+function render(d){
+
+endTime=d.endTime;
+offset=d.now-Date.now();
+finishing=d.finishing;
+
+$("redHp").style.width=
+Math.max(0,d.teams.red.hp/d.maxHp*100)+"%";
+
+$("blueHp").style.width=
+Math.max(0,d.teams.blue.hp/d.maxHp*100)+"%";
+
+$("redCount").textContent=
+d.redCount+" oyuncu";
+
+$("blueCount").textContent=
+d.blueCount+" oyuncu";
+
+$("redScore").textContent=
+fmt(d.teams.red.score)+" güç";
+
+$("blueScore").textContent=
+fmt(d.teams.blue.score)+" güç";
+
+$("status").textContent=d.online
+?"🟢 TikTok bağlantısı aktif"
+:"🟠 TikTok yayını bekleniyor";
+
+$("topSupport").textContent=d.top.length
+?"⭐ En iyi destekçi: "+d.top[0].name
+:"İlk savaşçı bekleniyor...";
+
+$("arenaText").textContent=
+"🔴 "+d.wins.red+
+"  •  TUR "+d.round+
+"  •  "+d.wins.blue+" 🔵";
+
+}
+
+// CANVAS SAVAS ARENASI
+
+const canvas=$("battleCanvas");
+
+const c=canvas.getContext("2d");
+
+canvas.width=670;
+canvas.height=490;
+
+const W=canvas.width;
+const H=canvas.height;
+
+const particles=[];
+const projectiles=[];
+const damageTexts=[];
+
+let redAttack=0;
+let blueAttack=0;
+let shake=0;
+
+function particle(x,y,color,size=5){
+
+if(particles.length>450)return;
+
+particles.push({
+
+x,y,color,size,
+
+vx:(Math.random()-.5)*12,
+
+vy:(Math.random()-.5)*12,
+
+life:1
+
+});
+
+}
+
+function burst(x,y,color,n){
+
+for(let i=0;i<n;i++){
+
+particle(
+x,y,color,2+Math.random()*8
+);
+
+}
+
+}
+
+function polygon(points,fill,stroke){
+
+c.beginPath();
+
+points.forEach((p,i)=>{
+
+if(i===0)c.moveTo(p[0],p[1]);
+
+else c.lineTo(p[0],p[1]);
+
+});
+
+c.closePath();
+
+c.fillStyle=fill;
+
+c.fill();
+
+if(stroke){
+
+c.strokeStyle=stroke;
+c.lineWidth=3;
+c.stroke();
+
+}
+
+}
+
+function warrior(x,y,color,dir,t,attack){
+
+c.save();
+
+c.translate(
+x+dir*attack*28,
+y+Math.sin(t*3)*5
+);
+
+c.scale(dir,1);
+
+const light=color==="red"
+?"#ff5555":"#55baff";
+
+const dark=color==="red"
+?"#7b1828":"#164785";
+
+const bright=color==="red"
+?"#ffad70":"#b2edff";
+
+// Golge
+
+c.fillStyle="#00000066";
+
+c.beginPath();
+
+c.ellipse(0,110,68,14,0,0,Math.PI*2);
+
+c.fill();
+
+// Aura
+
+const aura=c.createRadialGradient(
+0,0,10,0,0,125
+);
+
+aura.addColorStop(0,light+"44");
+aura.addColorStop(1,light+"00");
+
+c.fillStyle=aura;
+
+c.fillRect(-130,-130,260,260);
+
+// Pelerin
+
+polygon([
+[-20,-65],
+[-65,-35],
+[-85,105],
+[-15,80],
+[25,105],
+[35,-50]
+],dark);
+
+// Bacaklar
+
+polygon([
+[-35,35],[-5,35],
+[-10,100],[-45,100]
+],"#26354b",light);
+
+polygon([
+[5,35],[35,35],
+[48,100],[12,100]
+],"#26354b",light);
+
+// Zirh
+
+polygon([
+[-48,-55],[48,-55],
+[35,45],[-35,45]
+],"#26364a",light);
+
+polygon([
+[-32,-40],[32,-40],
+[20,12],[-20,12]
+],dark,bright);
+
+// Omuzlar
+
+polygon([
+[-65,-58],[-25,-65],
+[-25,-20],[-75,-25]
+],"#40536b",light);
+
+polygon([
+[25,-65],[65,-58],
+[75,-25],[25,-20]
+],"#40536b",light);
+
+// Kask
+
+polygon([
+[-35,-115],[0,-135],
+[35,-115],[39,-70],
+[0,-55],[-39,-70]
+],"#3a4b60",light);
+
+polygon([
+[-27,-98],[27,-98],
+[20,-85],[-20,-85]
+],"#060c16");
+
+c.shadowColor=light;
+c.shadowBlur=18;
+
+c.fillStyle=bright;
+
+c.fillRect(-22,-95,17,5);
+c.fillRect(5,-95,17,5);
+
+c.shadowBlur=0;
+
+// Gogus enerjisi
+
+c.fillStyle=bright;
+
+c.shadowColor=light;
+c.shadowBlur=20;
+
+c.beginPath();
+c.arc(0,-15,10,0,Math.PI*2);
+c.fill();
+
+c.shadowBlur=0;
+
+// Kol
+
+c.save();
+
+c.translate(50,-35);
+
+c.rotate(
+-.3-attack*1.5+
+Math.sin(t*2)*.08
+);
+
+polygon([
+[-10,-10],[12,-10],
+[16,55],[-12,55]
+],"#34465e",light);
+
+// Kilic
+
+c.translate(0,50);
+
+c.rotate(-.7);
+
+c.fillStyle="#bda66c";
+c.fillRect(-25,-6,50,10);
+
+c.shadowColor=light;
+c.shadowBlur=15;
+
+polygon([
+[-10,-10],[10,-10],
+[10,-110],[0,-145],[-10,-110]
+],bright,light);
+
+c.restore();
+
+c.restore();
+
+}
+
+function draw(){
+
+const t=performance.now()/1000;
+
+c.clearRect(0,0,W,H);
+
+c.save();
+
+if(shake>0){
+
+c.translate(
+(Math.random()-.5)*shake,
+(Math.random()-.5)*shake
+);
+
+shake*=.87;
+
+}
+
+// Zemin
+
+c.fillStyle="#0b1220";
+
+c.fillRect(0,H*.77,W,H*.23);
+
+c.strokeStyle="#b5c9de22";
+
+for(let i=0;i<12;i++){
+
+c.beginPath();
+
+c.moveTo(W/2,H*.65);
+
+c.lineTo(i*70-50,H);
+
+c.stroke();
+
+}
+
+for(let i=0;i<5;i++){
+
+c.beginPath();
+
+c.moveTo(0,H*.78+i*24);
+
+c.lineTo(W,H*.78+i*24);
+
+c.stroke();
+
+}
+
+// Arka plan enerji halkalari
+
+for(let i=0;i<3;i++){
+
+c.strokeStyle="#ffbd4022";
+c.lineWidth=2;
+
+c.beginPath();
+
+c.ellipse(
+W/2,H*.77,
+130+i*55,
+20+i*8,
+0,0,Math.PI*2
+);
+
+c.stroke();
+
+}
+
+// Savasci animasyonlari
+
+redAttack*=.91;
+blueAttack*=.91;
+
+warrior(
+W*.23,H*.57,
+"red",1,t,redAttack
+);
+
+warrior(
+W*.77,H*.57,
+"blue",-1,t,blueAttack
+);
+
+// Ortam efektleri
+
+if(Math.random()<.35){
+
+particle(
+Math.random()*W*.3,
+H*.8,
+"#ff6333",3
+);
+
+particle(
+W*.7+Math.random()*W*.3,
+H*.8,
+"#55cfff",3
+);
+
+}
+
+// Saldirilar
+
+for(let i=projectiles.length-1;i>=0;i--){
+
+const p=projectiles[i];
+
+p.progress+=.045;
+
+const x=p.from+
+(p.to-p.from)*p.progress;
+
+const y=H*.47-
+Math.sin(p.progress*Math.PI)*65;
+
+c.font=p.big?"65px Arial":"38px Arial";
+
+c.textAlign="center";
+
+c.shadowColor=p.color;
+c.shadowBlur=30;
+
+c.fillText(p.icon,x,y);
+
+c.shadowBlur=0;
+
+particle(x,y,p.color,7);
+
+if(p.progress>=1){
+
+burst(
+p.to,H*.47,
+p.color,p.big?65:20
+);
+
+shake=p.big?20:7;
+
+projectiles.splice(i,1);
+
+}
+
+}
+
+// Parcalar
+
+for(let i=particles.length-1;i>=0;i--){
+
+const p=particles[i];
+
+p.x+=p.vx;
+p.y+=p.vy;
+p.vy-=.025;
+p.life-=.018;
+
+c.globalAlpha=Math.max(0,p.life);
+
+c.fillStyle=p.color;
+
+c.beginPath();
+
+c.arc(
+p.x,p.y,p.size,0,Math.PI*2
+);
+
+c.fill();
+
+if(p.life<=0)
+particles.splice(i,1);
+
+}
+
+c.globalAlpha=1;
+
+// Hasar yazilari
+
+for(let i=damageTexts.length-1;i>=0;i--){
+
+const d=damageTexts[i];
+
+d.y-=1.3;
+d.life-=.018;
+
+c.globalAlpha=Math.max(0,d.life);
+
+c.font="bold 35px Arial";
+
+c.textAlign="center";
+
+c.fillStyle="#ffe095";
+
+c.fillText(d.text,d.x,d.y);
+
+if(d.life<=0)
+damageTexts.splice(i,1);
+
+}
+
+c.globalAlpha=1;
+
+c.restore();
+
+requestAnimationFrame(draw);
+
+}
+
+draw();
+
+// SALDIRI EFEKTLERI
+
+let bannerTimer;
+let lastLikeEffect=0;
+
+function attack(d){
+
+if(d.type==="like"){
+
+if(Date.now()-lastLikeEffect<400)
+return;
+
+lastLikeEffect=Date.now();
+
+}
+
+const red=d.team==="red";
+
+const color=red?"#ff5555":"#55baff";
+
+if(red)redAttack=1;
+
+else blueAttack=1;
+
+if(projectiles.length<25){
+
+projectiles.push({
+
+from:red?W*.28:W*.72,
+
+to:red?W*.77:W*.23,
+
+progress:0,
+
+icon:d.icon||"⚔️",
+
+color,
+
+big:d.damage>=1000
+
+});
+
+}
+
+damageTexts.push({
+
+x:red?W*.77:W*.23,
+
+y:H*.4,
+
+text:"-"+fmt(d.damage),
+
+life:1
+
+});
+
+if(d.type==="like")return;
+
+$("attackIcon").textContent=d.icon;
+
+$("attackName").textContent=d.name;
+
+$("attackDamage").textContent=
+fmt(d.damage)+" HASAR";
+
+$("attackType").textContent=
+(red?"🔴 Kırmızı":"🔵 Mavi")+
+" takım • "+(d.gift||"Özel saldırı");
+
+$("attackBanner").style.borderColor=color;
+
+$("attackBanner").classList.add("show");
+
+effect(d.damage>=1000);
+
+clearTimeout(bannerTimer);
+
+bannerTimer=setTimeout(()=>{
+
+$("attackBanner").classList.remove("show");
+
+},d.damage>=1000?3200:1800);
+
+}
+
+let noticeTimer;
 
 function notice(text){
 
@@ -865,224 +1254,53 @@ clearTimeout(noticeTimer);
 noticeTimer=setTimeout(()=>{
 
 $("notice").textContent=
-"🚩 Şehrini yorumlara yaz ve takımına katıl!";
+"Yorumlara KIRMIZI veya MAVİ yaz!";
 
-},5500);
-
-}
-
-function leaderEffect(city){
-
-$("leaderBanner").textContent=
-"👑 YENİ LİDER: "+city.toLocaleUpperCase("tr");
-
-$("leaderBanner").classList.add("show");
-
-effect(false);
-
-clearTimeout(leaderTimer);
-
-leaderTimer=setTimeout(()=>{
-
-$("leaderBanner").classList.remove("show");
-
-},3500);
+},4500);
 
 }
 
-function render(d){
+let championTimer;
 
-if(!d)return;
+function champion(d){
 
-endTime=d.endTime;
-offset=d.now-Date.now();
+$("championName").textContent=
 
-$("round").textContent=d.round+". TUR";
+d.winner==="red"
+?"🔴 KIRMIZI KAZANDI!"
 
-$("count").textContent=d.count+" oyuncu";
+:d.winner==="blue"
+?"🔵 MAVİ KAZANDI!"
 
-$("daily").textContent=d.daily
-?d.daily.city+" • "+fmt(d.daily.score)
-:"Henüz yok";
+:"BERABERE!";
 
-$("status").textContent=d.online
-?"🟢 TikTok bağlantısı aktif"
-:"🟠 TikTok yayını bekleniyor";
+$("champion").classList.add("show");
 
-const top=d.ranking.slice(0,3);
+effect(true);
 
-const leader=top[0];
+clearTimeout(championTimer);
 
-if(leader && leader.id!==lastLeader){
+championTimer=setTimeout(()=>{
 
-leaderEffect(leader.city);
+$("champion").classList.remove("show");
 
-lastLeader=leader.id;
-
-}
-
-if(!leader)lastLeader=null;
-
-d.scores.forEach((score,i)=>{
-
-const el=$("city"+i);
-
-if(!el)return;
-
-$("score"+i).textContent=fmt(score);
-
-el.classList.toggle("active",score>0);
-
-el.classList.toggle("first",top[0]?.id===i);
-
-el.classList.toggle("second",top[1]?.id===i);
-
-el.classList.toggle("third",top[2]?.id===i);
-
-if(score>oldScores[i]){
-
-el.classList.remove("hit");
-
-void el.offsetWidth;
-
-el.classList.add("hit");
-
-}
-
-});
-
-oldScores=[...d.scores];
-
-renderRanking(d.ranking);
-
-renderPlayers(d.players);
-
-if(d.lastGift){
-
-$("lastGift").textContent=
-d.lastGift.icon+" "+
-d.lastGift.name+" • "+
-d.lastGift.gift+" • "+
-fmt(d.lastGift.points)+" puan";
-
-}
-
-}
-
-function renderRanking(ranking){
-
-const target=$("ranking");
-
-target.replaceChildren();
-
-if(!ranking.length){
-
-const e=document.createElement("div");
-
-e.className="empty";
-e.textContent="İlk şehir desteği bekleniyor...";
-
-target.append(e);
-
-return;
-
-}
-
-ranking.slice(0,5).forEach((r,i)=>{
-
-const row=document.createElement("div");
-
-row.className="rankRow";
-
-const no=document.createElement("span");
-
-no.textContent=["🥇","🥈","🥉","4","5"][i];
-
-const name=document.createElement("span");
-
-name.className="rankName";
-name.textContent=r.city;
-
-const score=document.createElement("span");
-
-score.className="rankScore";
-score.textContent=fmt(r.score);
-
-const track=document.createElement("div");
-
-track.className="track";
-
-const bar=document.createElement("i");
-
-bar.style.width=
-(r.score/ranking[0].score*100)+"%";
-
-track.append(bar);
-
-row.append(no,name,score,track);
-
-target.append(row);
-
-});
-
-}
-
-function renderPlayers(players){
-
-const target=$("players");
-
-target.replaceChildren();
-
-if(!players.length){
-
-const e=document.createElement("div");
-
-e.className="empty";
-
-e.textContent="Destekçiler bekleniyor...";
-
-target.append(e);
-
-return;
-
-}
-
-players.slice(0,5).forEach((p,i)=>{
-
-const row=document.createElement("div");
-
-row.className="player";
-
-const name=document.createElement("span");
-
-name.textContent=
-(i+1)+". "+p.name+" • "+p.city;
-
-const score=document.createElement("b");
-
-score.textContent=fmt(p.points);
-
-row.append(name,score);
-
-target.append(row);
-
-});
+},6000);
 
 }
 
 const hints=[
 
-"ŞEHRİNİ YORUMLARA YAZ!",
+"❤️ BEĞENİLERİNLE TAKIMINI GÜÇLENDİR",
 
-"MEMLEKETİNİ ZİRVEYE TAŞI!",
+"🔴 KIRMIZI MI MAVİ Mİ? 🔵",
 
-"81 İL • TEK ŞAMPİYON!",
+"⚔️ TAKIMINI ZAFERE TAŞI!",
 
-"BEĞENİLERİN ŞEHRİNE PUAN KAZANDIRSIN!",
+"👤 TAKİP ET +50 GÜÇ",
 
-"ŞEHİR ADI VEYA PLAKA KODUNU YAZ!",
+"🔗 PAYLAŞ +100 GÜÇ",
 
-"HER 15 DAKİKADA YENİ MÜCADELE!"
+"🏆 HER TUR YENİ BİR ŞAMPİYON"
 
 ];
 
@@ -1093,139 +1311,15 @@ setInterval(()=>{
 $("hint").textContent=
 hints[++hintIndex%hints.length];
 
-},5000);
+},4500);
 
-function particle(icon){
-
-if(document.querySelectorAll(".particle").length>=120)
-return;
-
-const p=document.createElement("span");
-
-p.className="particle";
-p.textContent=icon;
-
-p.style.left=Math.random()*95+"%";
-
-p.style.top=(35+Math.random()*60)+"%";
-
-p.style.fontSize=(20+Math.random()*45)+"px";
-
-$("screen").append(p);
-
-setTimeout(()=>p.remove(),2200);
-
-}
-
-function burst(icon,n){
-
-for(let i=0;i<n;i++){
-
-setTimeout(()=>particle(icon),i*30);
-
-}
-
-}
-
-const giftQueue=[];
-
-let giftBusy=false;
-
-function gift(d){
-
-if(giftQueue.length>=50)
-giftQueue.shift();
-
-giftQueue.push(d);
-
-runGifts();
-
-}
-
-async function runGifts(){
-
-if(giftBusy)return;
-
-giftBusy=true;
-
-try{
-
-while(giftQueue.length){
-
-const d=giftQueue.shift();
-
-$("giftIcon").textContent=d.icon||"🎁";
-
-$("giftName").textContent=
-d.name+" • "+d.gift+" × "+d.count;
-
-$("giftPoints").textContent=
-"+"+fmt(d.points)+" PUAN";
-
-$("giftCity").textContent=d.city
-?d.city+" takımına destek!"
-:"Puanlarını kullanmak için şehrini yaz!";
-
-$("giftEffect").classList.add("show");
-
-burst(
-d.points>=50000?"🎆":d.icon,
-d.points>=50000?80:25
-);
-
-effect(d.points>=50000);
-
-await wait(d.points>=50000?3500:2200);
-
-$("giftEffect").classList.remove("show");
-
-await wait(200);
-
-}
-
-}finally{
-
-giftBusy=false;
-
-}
-
-}
-
-let championTimer;
-
-function champion(d){
-
-$("championName").textContent=
-d.tied?.length>1
-?d.tied.join(" & ")
-:d.city.toLocaleUpperCase("tr");
-
-$("championScore").textContent=
-fmt(d.score)+" PUAN";
-
-$("champion").classList.add("show");
-
-burst("🎉",100);
-
-effect(true);
-
-clearTimeout(championTimer);
-
-championTimer=setTimeout(()=>{
-
-$("champion").classList.remove("show");
-
-},7000);
-
-}
-
-// OZ GUN EPIK MUZIK
+// ORIJINAL SAVAS MUZIGI
 
 let ctx;
 let master;
 let enabled=false;
 let speaking=false;
-let volume=.25;
+let volume=.22;
 let musicTimer;
 let step=0;
 
@@ -1235,7 +1329,7 @@ if(!ctx||!master)return;
 
 master.gain.setTargetAtTime(
 enabled?volume*(speaking?.12:1):0,
-ctx.currentTime,.12
+ctx.currentTime,.1
 );
 
 }
@@ -1256,7 +1350,7 @@ o.frequency.value=
 g.gain.setValueAtTime(.001,time);
 
 g.gain.linearRampToValueAtTime(
-amp,time+.025
+amp,time+.02
 );
 
 g.gain.exponentialRampToValueAtTime(
@@ -1269,7 +1363,7 @@ g.connect(master);
 
 o.start(time);
 
-o.stop(time+duration+.03);
+o.stop(time+duration+.02);
 
 }
 
@@ -1281,31 +1375,27 @@ const o=ctx.createOscillator();
 
 const g=ctx.createGain();
 
-o.type="sine";
-
 o.frequency.setValueAtTime(
-strong?130:95,time
+strong?145:90,time
 );
 
 o.frequency.exponentialRampToValueAtTime(
-35,time+.22
+35,time+.2
 );
 
 g.gain.setValueAtTime(
-strong?.7:.35,time
+strong?.65:.3,time
 );
 
 g.gain.exponentialRampToValueAtTime(
-.001,time+.28
+.001,time+.25
 );
 
 o.connect(g);
-
 g.connect(master);
 
 o.start(time);
-
-o.stop(time+.3);
+o.stop(time+.27);
 
 }
 
@@ -1317,43 +1407,39 @@ const t=ctx.currentTime+.04;
 
 const patterns=[
 
-[50,57,62,65,69,65,62,57],
+[50,57,62,65,62,69,65,57],
 
 [46,53,58,62,65,62,58,53],
 
-[48,55,60,64,67,64,60,55],
+[48,55,60,67,64,60,67,55],
 
-[45,52,57,61,64,61,57,52]
+[45,52,57,61,64,69,64,57]
 
 ];
 
-const notes=patterns[step++%patterns.length];
+const notes=patterns[step++%4];
 
 for(let i=0;i<8;i++){
 
-const time=t+i*.28;
+const time=t+i*.25;
 
-tone(notes[i],time,.35,.16,"triangle");
+tone(notes[i],time,.35,.16);
 
 if(i%2===0){
 
 drum(time,i===0||i===4);
 
-tone(notes[0]-12,time,.5,.16,"sine");
+tone(notes[0]-12,time,.45,.2,"sine");
+
+}else{
+
+tone(notes[i]+12,time,.13,.04,"square");
 
 }
 
-if(i%2===1){
-
-tone(notes[i]+12,time,.15,.04,"square");
-
 }
 
-}
-
-tone(notes[0],t,2.15,.06,"sawtooth");
-
-tone(notes[1],t,2.15,.06,"triangle");
+tone(notes[0],t,1.9,.07,"sawtooth");
 
 }
 
@@ -1362,24 +1448,19 @@ function effect(big){
 if(!enabled||!ctx)return;
 
 const notes=big
-?[60,64,67,72,76,79,84]
-:[62,69,74];
+?[48,55,60,67,72,79,84]
+:[55,62,74];
 
 notes.forEach((n,i)=>{
 
-tone(n,ctx.currentTime+i*.12,.8,.25);
+tone(
+n,ctx.currentTime+i*.1,
+.6,.25
+);
 
 });
 
-if(big){
-
-for(let i=0;i<4;i++){
-
-drum(ctx.currentTime+i*.2,true);
-
-}
-
-}
+drum(ctx.currentTime,true);
 
 }
 
@@ -1422,7 +1503,7 @@ clearInterval(musicTimer);
 
 music();
 
-musicTimer=setInterval(music,2240);
+musicTimer=setInterval(music,2000);
 
 $("start").style.display="none";
 
@@ -1430,7 +1511,7 @@ $("panel").classList.remove("show");
 
 try{
 
-await screen.orientation?.lock?.("landscape");
+await screen.orientation?.lock?.("portrait");
 
 }catch(e){}
 
@@ -1452,7 +1533,7 @@ clearInterval(musicTimer);
 
 voiceQueue.length=0;
 
-window.speechSynthesis?.cancel();
+speechSynthesis?.cancel();
 
 speaking=false;
 
@@ -1470,7 +1551,7 @@ function say(text){
 
 if(!enabled||!text)return;
 
-if(voiceQueue.length>=20)
+if(voiceQueue.length>=15)
 voiceQueue.shift();
 
 voiceQueue.push(text);
@@ -1481,12 +1562,9 @@ nextVoice();
 
 function nextVoice(){
 
-if(
-!enabled||
-speaking||
+if(!enabled||speaking||
 !voiceQueue.length||
-!window.speechSynthesis
-)return;
+!window.speechSynthesis)return;
 
 speaking=true;
 
@@ -1513,7 +1591,7 @@ speechSynthesis.cancel();
 
 done();
 
-},20000);
+},15000);
 
 function done(){
 
@@ -1527,12 +1605,11 @@ speaking=false;
 
 duck();
 
-setTimeout(nextVoice,250);
+setTimeout(nextVoice,200);
 
 }
 
 u.onend=done;
-
 u.onerror=done;
 
 speechSynthesis.speak(u);
@@ -1561,22 +1638,25 @@ $("panel").classList.add("show");
 
 };
 
-function demo(){
+function demo(team){
 
 $("panel").classList.remove("show");
 
-gift({
+attack({
 
-name:"Animasyon Testi",
-city:"Ankara",
-gift:"Galaksi",
-icon:"🌌",
-points:50000,
-count:1
+name:"Animasyon testi",
+
+team,
+
+damage:4000,
+
+type:"meteor",
+
+icon:"☄️",
+
+gift:"Test saldırısı"
 
 });
-
-say("Bu bir animasyon ve ses testidir.");
 
 }
 
@@ -1588,13 +1668,9 @@ const socket=io();
 
 socket.on("state",render);
 
-socket.on("notice",d=>{
+socket.on("attack",attack);
 
-notice(d.icon+" "+d.name+" • "+d.text);
-
-});
-
-socket.on("gift",gift);
+socket.on("notice",notice);
 
 socket.on("voice",say);
 
@@ -1608,10 +1684,6 @@ $("status").textContent=
 });
 
 }
-
-renderRanking([]);
-
-renderPlayers([]);
 
 </script>
 
