@@ -1,290 +1,642 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kaderin Fısıltısı</title>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width,initial-scale=1">
+<title>Kaderin Fısıltısı V2</title>
 
 <style>
-* {
-  box-sizing: border-box;
+*{box-sizing:border-box}
+
+body{
+ margin:0;
+ background:#100b15;
+ color:#ead2a4;
+ font-family:Georgia,serif;
+ overflow:hidden;
 }
 
-body {
-  margin: 0;
-  background: #170e1c;
-  color: #f1d8ac;
-  font-family: Georgia, serif;
+#stage{
+ position:absolute;
+ width:1600px;
+ height:900px;
+ transform-origin:top left;
+ background:radial-gradient(
+ ellipse at 35% 45%,#583044,#110c18 75%);
+ overflow:hidden;
 }
 
-main {
-  max-width: 1200px;
-  margin: auto;
-  padding: 16px;
+header{
+ height:100px;
+ text-align:center;
+ padding:20px;
+ border-bottom:1px solid #92704c;
 }
 
-h1 {
-  text-align: center;
-  font-weight: normal;
-  letter-spacing: 3px;
+h1{
+ margin:0;
+ font-size:40px;
+ letter-spacing:6px;
+ font-weight:normal;
 }
 
-section {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 14px;
+#status{
+ font-size:16px;
+ color:#c3ad92;
+ margin-top:10px;
 }
 
-.portrait {
-  aspect-ratio: 4/3;
-  background: radial-gradient(ellipse,#553244,#1a101e);
-  position: relative;
-  overflow: hidden;
-  display: grid;
-  place-items: center;
-  border-radius: 16px;
+#avatar{
+ position:absolute;
+ left:0;
+ top:100px;
+ width:1050px;
+ height:680px;
 }
 
-.portrait img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  position: absolute;
-  animation: drift 12s infinite alternate ease-in-out;
+aside{
+ position:absolute;
+ right:25px;
+ top:125px;
+ width:490px;
+ height:630px;
+ border:1px solid #99734e;
+ border-radius:20px;
+ background:#201525dd;
+ padding:28px;
 }
 
-@keyframes drift {
-  to {
-    transform: scale(1.04);
-  }
+aside h2{
+ text-align:center;
+ font-weight:normal;
+ font-size:30px;
 }
 
-aside, footer {
-  background: #2b1b30;
-  border: 1px solid #74543d;
-  border-radius: 16px;
-  padding: 16px;
+.rank{
+ padding:20px 8px;
+ border-bottom:1px solid #644d48;
+ font-size:23px;
+ display:flex;
+ justify-content:space-between;
+ gap:15px;
 }
 
-footer {
-  margin-top: 14px;
-  text-align: center;
+.rank span{
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
 }
 
-button, label {
-  display: inline-block;
-  background: #d6b37b;
-  color: #211322;
-  border: 0;
-  border-radius: 8px;
-  padding: 10px;
-  margin: 4px;
-  font: inherit;
+#lastGift{
+ margin-top:30px;
+ text-align:center;
+ font-size:24px;
 }
 
-small {
-  display: block;
-  text-align: center;
-  margin: 8px;
+footer{
+ position:absolute;
+ bottom:20px;
+ left:25px;
+ right:25px;
+ height:100px;
+ border:1px solid #99734e;
+ border-radius:18px;
+ background:#211626;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ text-align:center;
+ padding:20px;
+ font-size:28px;
 }
 
-#flash {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  display: grid;
-  place-items: center;
-  font-size: clamp(24px,6vw,80px);
-  text-shadow: 0 0 20px gold;
-  background: #29132b99;
+#label{
+ position:absolute;
+ left:25px;
+ top:120px;
+ font-size:16px;
+ color:#d5bda5;
 }
 
-#flash[hidden] {
-  display: none;
+#controls{
+ position:absolute;
+ bottom:140px;
+ left:20px;
+ z-index:10;
 }
 
-@media(max-width:600px) and (orientation:portrait) {
-  section {
-    grid-template-columns: 1fr;
-  }
+button{
+ background:#c7a36d;
+ color:#211322;
+ padding:13px 20px;
+ font-size:19px;
+ border:0;
+ border-radius:8px;
+ margin:4px;
+}
+
+#effect{
+ position:absolute;
+ inset:0;
+ display:none;
+ align-items:center;
+ justify-content:center;
+ background:#251028aa;
+ font-size:70px;
+ text-align:center;
+ pointer-events:none;
+ z-index:20;
+ text-shadow:0 0 35px gold;
+}
+
+#effect.active{
+ display:flex;
+ animation:shine 1s infinite alternate;
+}
+
+@keyframes shine{
+ from{opacity:.7}
+ to{opacity:1}
 }
 </style>
 </head>
 
 <body>
 
-<main>
+<div id="stage">
 
-<h1>✦ Kaderin Fısıltısı ✦</h1>
+<header onclick="toggleControls()">
+<h1>✦ KADERİN FISILTISI ✦</h1>
+<div id="status">TikTok bağlantısı bekleniyor</div>
+</header>
 
-<small>
-Yapay zekâ yayıncısı • Eğlence amaçlı burç yorumları •
-<span id="status">Bağlanıyor</span>
-</small>
+<div id="avatar"></div>
 
-<section>
-
-<div class="portrait">
-  <span>Karakter görselini yükle</span>
-  <img id="avatar" hidden>
+<div id="label">
+Yapay zekâ karakteri · Eğlence amaçlı
 </div>
 
 <aside>
-  <h2>👑 Yıldız Destekçileri</h2>
-  <div id="top">Henüz destekçi yok</div>
-  <hr>
-  <p id="gift">Son hediye bekleniyor</p>
+<h2>👑 Yıldız Destekçileri</h2>
+<div id="ranking">
+Henüz destekçi bulunmuyor.
+</div>
+<div id="lastGift">✦ Son hediye bekleniyor ✦</div>
 </aside>
 
-</section>
-
-<footer id="words">
-  Burcunu yoruma yaz ✨
+<footer id="message">
+Burcunu yorumlara yaz ✨
 </footer>
 
 <div id="controls">
+<button onclick="startVoice()">Sesi aç</button>
+<button onclick="testVoice()">Ses testi</button>
+<button onclick="toggleControls()">Yayın modu</button>
+</div>
 
-<label>
-  Karakter görseli
-  <input id="file" type="file" accept="image/*" hidden>
-</label>
-
-<button id="start">Sesi aç</button>
-<button id="test">Ses testi</button>
-<button id="hide">Yayın modu</button>
+<div id="effect"></div>
 
 </div>
 
-<small>
-Kontrolleri geri açmak için başlığa dokun.
-</small>
-
-</main>
-
-<div id="flash" hidden></div>
-
 <script src="/socket.io/socket.io.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js">
+</script>
 
 <script>
 
 const $ = id => document.getElementById(id);
 
+function resize(){
+ const scale = Math.min(
+  innerWidth/1600,
+  innerHeight/900
+ );
+
+ const stage = $("stage");
+
+ stage.style.transform = `scale(${scale})`;
+ stage.style.left =
+  (innerWidth-1600*scale)/2+"px";
+ stage.style.top =
+  (innerHeight-900*scale)/2+"px";
+}
+
+window.addEventListener("resize",resize);
+resize();
+
+function toggleControls(){
+ $("controls").hidden = !$("controls").hidden;
+}
+
+let speaking = false;
 let enabled = false;
-let q = [];
-let busy = false;
+let queue = [];
 
-function speak(t) {
+function speak(text){
+ $("message").textContent = text;
 
-  $('words').textContent = t;
+ if(!enabled) return;
 
-  if (!enabled) return;
+ if(queue.length < 6){
+  queue.push(text);
+ }
 
-  if (q.length < 8) q.push(t);
-
-  next();
+ nextSpeech();
 }
 
-function next() {
+function nextSpeech(){
+ if(speaking || !queue.length) return;
 
-  if (busy || !q.length) return;
+ const u = new SpeechSynthesisUtterance(
+  queue.shift()
+ );
 
-  busy = true;
+ u.lang = "tr-TR";
+ u.rate = 0.93;
+ u.pitch = 1.06;
 
-  const u = new SpeechSynthesisUtterance(q.shift());
+ const voices = speechSynthesis.getVoices();
 
-  u.lang = 'tr-TR';
-  u.rate = .94;
+ const voice = voices.find(v =>
+  v.lang.startsWith("tr") &&
+  /female|filiz|emel|kadın/i.test(v.name)
+ ) || voices.find(v =>
+  v.lang.startsWith("tr")
+ );
 
-  const v = speechSynthesis.getVoices().find(
-    v => v.lang.startsWith('tr') &&
-    /female|kadın|filiz|emel/i.test(v.name)
-  ) || speechSynthesis.getVoices().find(
-    v => v.lang.startsWith('tr')
-  );
+ if(voice) u.voice = voice;
 
-  if (v) u.voice = v;
+ speaking = true;
 
-  u.onend = u.onerror = () => {
-    busy = false;
-    next();
-  };
+ u.onend = u.onerror = () => {
+  speaking = false;
+  nextSpeech();
+ };
 
-  speechSynthesis.speak(u);
+ speechSynthesis.speak(u);
 }
 
-$('start').onclick = () => {
-  enabled = true;
-  speak('Kaderin Fısıltısına hoş geldiniz.');
-};
+function startVoice(){
+ enabled = true;
+ speak(
+  "Merhaba, Kaderin Fısıltısına hoş geldiniz."
+ );
+}
 
-$('test').onclick = () => {
-  speak('Sevgili Koç, bugün kendine zaman ayır.');
-};
+function testVoice(){
+ enabled = true;
+ speak(
+  "Sevgili Koç, bugün kendine güven " +
+  "ve güzel enerjini koru."
+ );
+}
 
-$('file').onchange = e => {
+// 3D karakter
 
-  if (e.target.files[0]) {
+const scene = new THREE.Scene();
 
-    $('avatar').src = URL.createObjectURL(
-      e.target.files[0]
-    );
+const camera = new THREE.PerspectiveCamera(
+  34,1050/680,0.1,100
+);
 
-    $('avatar').hidden = false;
-  }
-};
+camera.position.set(0,1.5,8);
+camera.lookAt(0,1.5,0);
 
-$('hide').onclick = () => {
-  $('controls').hidden = true;
-};
+const renderer = new THREE.WebGLRenderer({
+ alpha:true,
+ antialias:true
+});
 
-document.querySelector('h1').onclick = () => {
-  $('controls').hidden = false;
-};
+renderer.setSize(1050,680);
+renderer.setPixelRatio(1.5);
 
-const s = io();
+$("avatar").appendChild(renderer.domElement);
 
-s.on('status', v => {
+scene.add(
+ new THREE.AmbientLight(0xffffff,1.5)
+);
 
-  $('status').textContent = v
-    ? 'TikTok bağlı'
-    : 'TikTok bağlantısı bekleniyor';
+const light = new THREE.DirectionalLight(
+ 0xffd4b0,3
+);
+
+light.position.set(3,5,5);
+scene.add(light);
+
+const fill = new THREE.DirectionalLight(
+ 0xb9a0ff,1.4
+);
+
+fill.position.set(-4,2,3);
+scene.add(fill);
+
+const skin = new THREE.MeshStandardMaterial({
+ color:0xd7a184,
+ roughness:0.8
+});
+
+const hair = new THREE.MeshStandardMaterial({
+ color:0x25130e,
+ roughness:0.7
+});
+
+const dress = new THREE.MeshStandardMaterial({
+ color:0x50192d,
+ roughness:0.9
+});
+
+const white = new THREE.MeshStandardMaterial({
+ color:0xfff5ec
+});
+
+const iris = new THREE.MeshStandardMaterial({
+ color:0x533825
+});
+
+const black = new THREE.MeshStandardMaterial({
+ color:0x100a0b
+});
+
+const lips = new THREE.MeshStandardMaterial({
+ color:0x9d3d50
+});
+
+const gold = new THREE.MeshStandardMaterial({
+ color:0xe4b45f,
+ metalness:0.7,
+ roughness:0.3
+});
+
+function ellipsoid(parent,mat,x,y,z,sx,sy,sz){
+ const m = new THREE.Mesh(
+  new THREE.SphereGeometry(1,40,32),
+  mat
+ );
+
+ m.position.set(x,y,z);
+ m.scale.set(sx,sy,sz);
+ parent.add(m);
+
+ return m;
+}
+
+const body = new THREE.Group();
+scene.add(body);
+
+ellipsoid(
+ body,dress,0,0.2,0,1.05,1.05,0.48
+);
+
+ellipsoid(
+ body,skin,0,0.97,0,0.24,0.42,0.23
+);
+
+const head = new THREE.Group();
+head.position.y = 1.85;
+body.add(head);
+
+ellipsoid(
+ head,hair,0,0,-0.22,0.76,1.02,0.57
+);
+
+ellipsoid(
+ head,hair,-0.61,-0.48,-0.04,
+ 0.22,0.95,0.28
+);
+
+ellipsoid(
+ head,hair,0.61,-0.48,-0.04,
+ 0.22,0.95,0.28
+);
+
+ellipsoid(
+ head,skin,0,0,0,0.59,0.77,0.49
+);
+
+const fringe = ellipsoid(
+ head,hair,-0.18,0.61,0.22,
+ 0.49,0.23,0.35
+);
+
+fringe.rotation.z = 0.22;
+
+const eyes = [];
+
+[-1,1].forEach(side => {
+
+ const eye = new THREE.Group();
+
+ eye.position.set(
+  side*0.22,0.12,0.448
+ );
+
+ head.add(eye);
+
+ ellipsoid(
+  eye,white,0,0,0,0.135,0.074,0.035
+ );
+
+ ellipsoid(
+  eye,iris,0,0,0.035,0.053,0.063,0.015
+ );
+
+ ellipsoid(
+  eye,black,0,0,0.047,0.026,0.034,0.008
+ );
+
+ ellipsoid(
+  eye,white,-0.012,0.018,0.055,
+  0.009,0.009,0.005
+ );
+
+ eyes.push(eye);
+
+ const brow = ellipsoid(
+  head,hair,side*0.22,0.27,0.43,
+  0.14,0.025,0.025
+ );
+
+ brow.rotation.z = side*-0.1;
+
+ ellipsoid(
+  head,skin,side*0.57,-0.04,0,
+  0.1,0.18,0.1
+ );
+
+ ellipsoid(
+  head,gold,side*0.61,-0.22,0.07,
+  0.04,0.1,0.04
+ );
 
 });
 
-s.on('speech', speak);
+ellipsoid(
+ head,skin,0,-0.04,0.47,
+ 0.09,0.15,0.12
+);
 
-let timer;
+const mouth = ellipsoid(
+ head,black,0,-0.29,0.45,
+ 0.14,0.018,0.035
+);
 
-s.on('gift', d => {
+const upperLip = ellipsoid(
+ head,lips,0,-0.265,0.47,
+ 0.15,0.035,0.035
+);
 
-  $('gift').textContent = d.name + ' — ' + d.gift;
+const lowerLip = ellipsoid(
+ head,lips,0,-0.31,0.47,
+ 0.14,0.035,0.035
+);
 
-  $('top').replaceChildren(
+ellipsoid(
+ body,gold,0,0.7,0.44,
+ 0.06,0.09,0.035
+);
 
-    ...d.top.map((p, i) => {
+// Masa
 
-      const el = document.createElement('p');
+const table = new THREE.Mesh(
+ new THREE.BoxGeometry(5,0.2,2),
+ new THREE.MeshStandardMaterial({
+  color:0x38201c
+ })
+);
 
-      el.textContent =
-        ['🥇','🥈','🥉'][i] +
-        ' ' + p.name +
-        ' — ' + p.points;
+table.position.set(0,-0.48,0.8);
+scene.add(table);
 
-      return el;
-    })
-  );
+// Mumlar
 
-  if (d.points >= 1000) {
+[-1.8,1.8].forEach(x => {
 
-    $('flash').textContent = '✦ ' + d.name + ' ✦';
-    $('flash').hidden = false;
+ const candle = new THREE.Mesh(
+  new THREE.CylinderGeometry(
+   0.09,0.09,0.5,24
+  ),
+  new THREE.MeshStandardMaterial({
+   color:0xd9c4a1
+  })
+ );
 
-    clearTimeout(timer);
+ candle.position.set(x,-0.1,0.8);
+ scene.add(candle);
 
-    timer = setTimeout(() => {
-      $('flash').hidden = true;
-    }, 4000);
-  }
+ ellipsoid(
+  scene,
+  new THREE.MeshBasicMaterial({
+   color:0xffbc55
+  }),
+  x,0.23,0.8,
+  0.04,0.1,0.04
+ );
+
+});
+
+// Hareketler
+
+const clock = new THREE.Clock();
+
+function animate(){
+
+ requestAnimationFrame(animate);
+
+ const t = clock.getElapsedTime();
+
+ head.rotation.y =
+  Math.sin(t*0.6)*0.075;
+
+ head.rotation.z =
+  Math.sin(t*0.4)*0.025;
+
+ body.position.y =
+  Math.sin(t*1.5)*0.014;
+
+ const blink =
+  t%4.7 > 4.52 ? 0.07 : 1;
+
+ eyes.forEach(e => {
+  e.scale.y = blink;
+ });
+
+ const open = speaking
+  ? 0.025+Math.abs(Math.sin(t*13))*0.075
+  : 0.012;
+
+ mouth.scale.y = open;
+
+ upperLip.position.y =
+  -0.27+open*0.25;
+
+ lowerLip.position.y =
+  -0.30-open*0.55;
+
+ renderer.render(scene,camera);
+}
+
+animate();
+
+// TikTok bağlantısı
+
+const socket = io();
+
+socket.on("status",v => {
+ $("status").textContent = v
+  ? "● TikTok canlı yayına bağlı"
+  : "TikTok bağlantısı bekleniyor";
+});
+
+socket.on("speech",speak);
+
+function ranking(data){
+
+ $("ranking").replaceChildren();
+
+ data.forEach((p,i) => {
+
+  const row = document.createElement("div");
+  row.className = "rank";
+
+  const name = document.createElement("span");
+  name.textContent =
+   (["🥇","🥈","🥉","4.","5."][i])+
+   " "+p.name;
+
+  const points = document.createElement("span");
+  points.textContent = p.points;
+
+  row.append(name,points);
+  $("ranking").append(row);
+ });
+}
+
+socket.on("ranking",ranking);
+
+let effectTimer;
+
+socket.on("gift",d => {
+
+ ranking(d.top);
+
+ $("lastGift").textContent =
+  "🎁 "+d.name+" — "+d.gift;
+
+ if(d.points>=1000){
+
+  $("effect").textContent =
+   "👑 "+d.name+" 👑";
+
+  $("effect").classList.add("active");
+
+  clearTimeout(effectTimer);
+
+  effectTimer = setTimeout(()=>{
+   $("effect").classList.remove("active");
+  },5000);
+ }
 });
 
 </script>
